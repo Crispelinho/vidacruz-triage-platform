@@ -1,5 +1,7 @@
 # ADR-12: Despliegue en Azure con AKS
 
+> **Number shared with [ADR-12 (Idempotency-Key)](ADR-12-idempotency-key.md).** Two distinct decisions carry 12. This file is the AKS deployment record; see the index in [README.md](README.md).
+
 - **Estado:** aceptada. Es el objetivo del entregable 4 y complementa la enmienda de ADR-11 que ya selecciona AKS.
 - **Fecha:** 2026-11-26
 - **Alcance:** `triage-service`, `clinical-assistant-service`, `infra/`, `.github/workflows/`
