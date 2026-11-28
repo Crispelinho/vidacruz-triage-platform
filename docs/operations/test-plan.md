@@ -152,7 +152,7 @@ Queda fuera de alcance: medición de coste real del proveedor LLM, spike de ejec
 |---|---|---|
 | Local Compose | `127.0.0.1` | Docker Compose, `curl` |
 | Kubernetes local | Contexto `docker-desktop`, namespace `vidacruz` | `kubectl`, PowerShell 7, Jaeger en `127.0.0.1:18087` |
-| Azure | Host `https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com` | `kubectl` con kubeconfig de AKS, `curl.exe`, PowerShell 7, OIDC/Entra ID |
+| Azure | Host `https://<public-host>` | `kubectl` con kubeconfig de AKS, `curl.exe`, PowerShell 7, OIDC/Entra ID |
 | CI | GitHub Actions | Java 21, Gradle, kustomize 5.6.0, kubeconform 0.7.0 |
 
 ## 9. Resultados y artefactos

@@ -1,5 +1,7 @@
 package com.vidacruz.triageservice.infrastructure.security;
 
+import com.vidacruz.triageservice.application.filter.CorrelationId;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
@@ -109,8 +111,7 @@ public final class ApiKeyAuthenticationFilter implements WebFilter {
 	}
 
 	static String correlationId(ServerWebExchange exchange) {
-		String header = exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER);
-		return header != null && !header.isBlank() ? header : UUID.randomUUID().toString();
+		return CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER));
 	}
 
 	private Mono<Void> unauthorized(ServerWebExchange exchange, String correlationId) {

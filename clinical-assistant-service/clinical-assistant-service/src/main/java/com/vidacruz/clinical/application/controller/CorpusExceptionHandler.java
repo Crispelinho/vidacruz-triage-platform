@@ -1,5 +1,7 @@
 package com.vidacruz.clinical.application.controller;
 
+import com.vidacruz.clinical.application.filter.CorrelationId;
+
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -17,8 +19,7 @@ public class CorpusExceptionHandler {
 
 	@ExceptionHandler(InvalidCorpusRequestException.class)
 	ResponseEntity<ErrorResponseDTO> invalidRequest(InvalidCorpusRequestException ex, ServerWebExchange exchange) {
-		String header = exchange.getRequest().getHeaders().getFirst(RAGExceptionHandler.CORRELATION_HEADER);
-		String correlationId = header != null && !header.isBlank() ? header : UUID.randomUUID().toString();
+		String correlationId = CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(RAGExceptionHandler.CORRELATION_HEADER));
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 				.body(new ErrorResponseDTO("INVALID_REQUEST", ex.getMessage(), correlationId));
 	}

@@ -109,4 +109,30 @@ class ApiKeyAuthenticationFilterTest {
 		JsonNode body = objectMapper.readTree(exchange.getResponse().getBodyAsString().block());
 		assertThat(body.get("correlationId").asText()).isEqualTo("demo-123");
 	}
+
+	@Test
+	void replacesUnsafeIncomingCorrelationIdInBodyAndHeader() throws Exception {
+		String forged = "forged;<script>";
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get(BUSINESS_PATH).header("X-Correlation-Id", forged));
+
+		filter.filter(exchange, chain).block();
+
+		JsonNode body = objectMapper.readTree(exchange.getResponse().getBodyAsString().block());
+		String echoed = body.get("correlationId").asText();
+		assertThat(echoed).isNotEqualTo(forged).matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+		assertThat(exchange.getResponse().getHeaders().getFirst("X-Correlation-Id")).isEqualTo(echoed);
+	}
+
+	@Test
+	void replacesOversizedIncomingCorrelationId() throws Exception {
+		String oversized = "a".repeat(129);
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get(BUSINESS_PATH).header("X-Correlation-Id", oversized));
+
+		filter.filter(exchange, chain).block();
+
+		JsonNode body = objectMapper.readTree(exchange.getResponse().getBodyAsString().block());
+		assertThat(body.get("correlationId").asText()).isNotEqualTo(oversized).hasSize(36);
+	}
 }

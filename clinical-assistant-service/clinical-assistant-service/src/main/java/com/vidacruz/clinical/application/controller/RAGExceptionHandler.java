@@ -1,5 +1,7 @@
 package com.vidacruz.clinical.application.controller;
 
+import com.vidacruz.clinical.application.filter.CorrelationId;
+
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -76,8 +78,7 @@ public class RAGExceptionHandler {
 	}
 
 	private static String correlationId(ServerWebExchange exchange) {
-		String header = exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER);
-		return header != null && !header.isBlank() ? header : UUID.randomUUID().toString();
+		return CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER));
 	}
 
 }

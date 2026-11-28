@@ -33,6 +33,8 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 | Grafana | `http://localhost:3000` | anonymous viewer; local admin password `admin-local` |
 | Jaeger | `http://localhost:16686` | local traces from both services |
 
+Published ports bind to `127.0.0.1` by default (`BIND_ADDRESS`, B-1). To expose them to the local network for evaluators on other machines, set `BIND_ADDRESS=0.0.0.0` and `GRAFANA_ADMIN_PASSWORD` in `.env` first. The Grafana default `admin-local` and the demo API keys are for local use only.
+
 Stop with `docker compose down`; keep data with `docker compose down` (volumes persist) or delete it with `docker compose down -v`.
 
 ## First request
@@ -146,18 +148,14 @@ Owner decisions from the [2026-11-27 security review](docs/audits/20261127/secur
 | A-2 | Reserve protocol codes and add a `trusted` flag to ingested documents, so an ingested document cannot impersonate an official protocol citation |
 | A-3 | Kafka SASL_SSL and event signing; enforce the NetworkPolicies (Azure CNI powered by Cilium) |
 | A-4 | One least-privilege PostgreSQL user per service, `sslmode=verify-full` and private networking instead of `publicNetworkAccess: Enabled` |
-| B-1 | Bind Compose ports to `127.0.0.1` through a `BIND_ADDRESS` variable (evaluators can still use `0.0.0.0`); Redis password and a non-default Grafana password locally |
-| B-2 | Range limit on the legacy `/triage/reports/*` endpoints |
-| B-3 | Validate `X-Correlation-Id` (format and length) before echoing and logging it |
-| B-4 | Size and rate limits on corpus ingestion to cap embedding costs |
-| B-5 | Remove Azure identifiers and personal data from versioned documentation |
-| B-6 | Remove dead scaffolding that can be mistaken for the real code |
+| B-1 (partial) | Redis password (`requirepass`) in Compose and in the clinical service configuration. Compose ports are bound to `127.0.0.1` through `BIND_ADDRESS`; the Grafana default `admin-local` is documented as local-only |
 | CI/CD secrets | After the next `develop` → `main` release, delete the repository-level copies of the seven secrets (already inside `azure`) and the empty `gemini-verification` and `openrouter-verification` environments. Not done earlier on purpose: on `main`, `deploy.yml` already reads them from `azure`, but the two real-provider verifications still use the old environments and would lose `GEMINI_API_KEY` / `OPENROUTER_API_KEY` |
 
 ## Known limits
 
 - **Deployment artifacts.** The AKS manifests live in `triage-service/deployment/k8s/`, `clinical-assistant-service/deployment/k8s/` and `infra/k8s/`; the Azure IaC is in `infra/azure/`, and the CI/deploy workflows are in `.github/workflows/`. The validated target is recorded in [ADR-12](docs/adr/ADR-12-aks-deployment.md). No credentials are stored here, and local traces still go to the Jaeger container.
-- **Azure deployment status.** Submission URL provided: `https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com/docs/triage/swagger-ui/index.html#/Pacientes/registrarPaciente`. An unauthenticated probe to the Swagger UI returned `401`, which indicates the gateway and API-key filter are reachable; authenticated API verification requires the `X-API-Key` shared through a secure channel (**do not commit keys**). Historical deployment evidence is in [`docs/operations/despliegue-azure-y-pruebas.md`](docs/operations/despliegue-azure-y-pruebas.md). Availability can change because the environment is cost-controlled; to reproduce, run `infra/azure/provision.ps1` and then the `deploy.yml` workflow. A new deployment gets a new DNS suffix, so the URL changes.
+- **Azure deployment status.** Submission URL provided: `https://<public-host>/docs/triage/swagger-ui/index.html#/Pacientes/registrarPaciente`. An unauthenticated probe to the Swagger UI returned `401`, which indicates the gateway and API-key filter are reachable; authenticated API verification requires the `X-API-Key` shared through a secure channel (**do not commit keys**). Historical deployment evidence is in [`docs/operations/despliegue-azure-y-pruebas.md`](docs/operations/despliegue-azure-y-pruebas.md). Availability can change because the environment is cost-controlled; to reproduce, run `infra/azure/provision.ps1` and then the `deploy.yml` workflow. A new deployment gets a new DNS suffix, so the URL changes.
+- **Corpus ingestion limits (B-4).** `POST /clinical/corpus` rejects a document over **64,000 characters** and one that splits into more than **64 chunks** (default chunker: 512 words, 50% overlap). Both checks run before the first embedding call, so a rejected document costs nothing and returns 400 `INVALID_REQUEST`. The constants are `CorpusIngestionService.MAX_CONTENT_LENGTH` and `MAX_CHUNKS_PER_DOCUMENT`. A per-key ingestion quota is not implemented; it is still a deferred improvement.
 - **RF-04 compatibility alias.** `POST /rag` remains available as a compatibility alias for existing clients; new clients should use `POST /asistente/consulta`.
 - **RF-04 provider.** The default chain targets Ollama at `http://ollama:11434`; the `ollama` Compose profile does not auto-pull a model. Without a reachable provider, expect the fixed 503 notice.
 - **SSE and browsers.** `EventSource` cannot send `X-API-Key`. Use streaming `fetch` with the header, `curl -N`, or a backend proxy (ADR-15).

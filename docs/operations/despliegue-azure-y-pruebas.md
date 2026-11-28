@@ -10,7 +10,7 @@ Este documento deja constancia de **cómo se subió la plataforma a AKS**, qué 
 
 | Dato | Valor |
 |---|---|
-| Host público (retirado) | `https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com`: no resuelve desde el 2026-11-27 |
+| Host público (retirado) | `https://<public-host>`: no resuelve desde el 2026-11-27 |
 | Suscripción / región | Azure for Students / `northcentralus` |
 | Resource group | `vidacruz-rg` |
 | Cluster AKS | `vidacruz-aks` (1 nodo `Standard_B4as_v2`) |
@@ -56,9 +56,9 @@ $env:POSTGRES_PASSWORD = '<16+ caracteres>'
 - El script imprimió el host público y las variables/secrets que debía tener GitHub (`infra/azure/provision.ps1:44-51`):
 
 ```text
-AZURE_CLIENT_ID       = 85f77264-20b6-46c0-a08c-e18a5da2df83
-AZURE_TENANT_ID       = fd69ce1b-20c6-42ec-b54e-6d1b3870ac6e
-AZURE_SUBSCRIPTION_ID = 99d92ffc-2661-426a-8229-c3c5f7b58da5
+AZURE_CLIENT_ID       = <client-id>
+AZURE_TENANT_ID       = <tenant-id>
+AZURE_SUBSCRIPTION_ID = <subscription-id>
 AZURE_RESOURCE_GROUP  = vidacruz-rg
 ```
 
@@ -151,7 +151,7 @@ Secuencia recomendada:
 git pull --ff-only origin develop
 az aks install-cli          # kubectl + kubelogin
 az login
-az account set --subscription 99d92ffc-2661-426a-8229-c3c5f7b58da5
+az account set --subscription <subscription-id>
 
 $env:POSTGRES_PASSWORD = '<16+ caracteres>'
 ./infra/azure/provision.ps1 -ResourceGroup vidacruz-rg -Location northcentralus `
@@ -204,7 +204,7 @@ La ruta `vidacruz-ops` (`infra/k8s/routes/routes.yaml`) publica solo estos endpo
 Ejemplos que un evaluador puede correr desde cualquier máquina (`HOST` es el host público que imprime `deploy.ps1`; la clave es la de revisor recibida por un canal seguro):
 
 ```bash
-HOST=vidacruz-xxxxxx.northcentralus.cloudapp.azure.com
+HOST=<public-host>
 curl -s https://$HOST/ops/triage/health
 curl -s https://$HOST/ops/triage/health/readiness
 curl -s https://$HOST/ops/asistente/health/liveness

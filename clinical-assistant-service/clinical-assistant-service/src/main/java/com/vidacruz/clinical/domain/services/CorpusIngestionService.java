@@ -31,6 +31,12 @@ public class CorpusIngestionService {
 
 	public static final int MAX_TITLE_LENGTH = 300;
 
+	/** B-4: longest accepted document, in characters (about 10,000 words, roughly 39 default chunks). */
+	public static final int MAX_CONTENT_LENGTH = 64_000;
+
+	/** B-4: most chunks, and so most embedding calls, one document can cause (default chunker: 512 words, 50% overlap). */
+	public static final int MAX_CHUNKS_PER_DOCUMENT = 64;
+
 	private final TextChunker chunker;
 
 	private final EmbeddingProvider embeddingProvider;
@@ -65,6 +71,11 @@ public class CorpusIngestionService {
 
 	private Mono<IngestedDocument> ingest(UUID documentId, String title, String content) {
 		List<String> chunks = chunker.split(content);
+		if (chunks.size() > MAX_CHUNKS_PER_DOCUMENT) {
+			// Checked before the first embedding call, so a rejected document costs nothing.
+			return Mono.error(new InvalidCorpusRequestException(
+					"document must split into at most " + MAX_CHUNKS_PER_DOCUMENT + " chunks"));
+		}
 		// G-03: every ingested chunk carries a (protocolo, seccion) key. The current API supplies a single title;
 		// it is used as the protocol code and the section is the whole document. Seeded migrations provide finer sections.
 		String protocol = title.trim();
@@ -91,6 +102,9 @@ public class CorpusIngestionService {
 		}
 		if (content == null || content.isBlank()) {
 			throw new InvalidCorpusRequestException("content must not be blank");
+		}
+		if (content.length() > MAX_CONTENT_LENGTH) {
+			throw new InvalidCorpusRequestException("content must be at most " + MAX_CONTENT_LENGTH + " characters");
 		}
 	}
 

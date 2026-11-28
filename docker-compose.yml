@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: triage_app
       POSTGRES_PASSWORD: ${TRIAGE_DB_PASSWORD:-triage_local}
     ports:
-      - "${TRIAGE_DB_PORT:-5432}:5432"
+      - "${BIND_ADDRESS:-127.0.0.1}:${TRIAGE_DB_PORT:-5432}:5432"
     volumes:
       - triage-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -27,7 +27,7 @@ services:
       POSTGRES_USER: assistant_app
       POSTGRES_PASSWORD: ${ASSISTANT_DB_PASSWORD:-assistant_local}
     ports:
-      - "${ASSISTANT_DB_PORT:-5433}:5432"
+      - "${BIND_ADDRESS:-127.0.0.1}:${ASSISTANT_DB_PORT:-5433}:5432"
     volumes:
       - assistant-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -57,7 +57,7 @@ services:
       # 30 days, matching the AKS broker and the triaje.eventos topic config
       KAFKA_LOG_RETENTION_HOURS: "720"
     ports:
-      - "${KAFKA_PORT:-9092}:9092"
+      - "${BIND_ADDRESS:-127.0.0.1}:${KAFKA_PORT:-9092}:9092"
     healthcheck:
       test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
       interval: 10s
@@ -93,7 +93,7 @@ services:
   redis:
     image: redis:7.2-alpine
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -109,7 +109,7 @@ services:
     image: jaegertracing/jaeger:2.20.0
     user: "10001:10001"
     ports:
-      - "${JAEGER_PORT:-16686}:16686"
+      - "${BIND_ADDRESS:-127.0.0.1}:${JAEGER_PORT:-16686}:16686"
 
   # NFR-07: local metrics UI. The scraper sends the demo API keys because both actuators are protected (ADR-07).
   prometheus:
@@ -120,11 +120,13 @@ services:
       - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PROMETHEUS_PORT:-9090}:9090"
 
   grafana:
     image: grafana/grafana:12.1.1
     environment:
+      # B-1: the fallback 'admin-local' is for the local one-command run only. Set GRAFANA_ADMIN_PASSWORD
+      # in .env before using BIND_ADDRESS=0.0.0.0 so the admin login is not reachable with a known password.
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin-local}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
@@ -136,7 +138,7 @@ services:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "${GRAFANA_PORT:-3000}:3000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
     depends_on:
       - prometheus
       - jaeger
@@ -153,7 +155,7 @@ services:
       kafka-init:
         condition: service_completed_successfully
     ports:
-      - "${TRIAGE_PORT:-8081}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${TRIAGE_PORT:-8081}:8080"
     environment:
       R2DBC_URL: r2dbc:postgresql://triage-db:5432/vidacruz_triage
       TRIAGE_DB_USER: triage_app
@@ -192,7 +194,7 @@ services:
       kafka-init:
         condition: service_completed_successfully
     ports:
-      - "${ASSISTANT_PORT:-8082}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${ASSISTANT_PORT:-8082}:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://assistant-db:5432/vidacruz_assistant
       SPRING_DATASOURCE_USERNAME: assistant_app
@@ -223,7 +225,7 @@ services:
     profiles: ["ollama"]
     image: ollama/ollama:latest
     ports:
-      - "${OLLAMA_PORT:-11434}:11434"
+      - "${BIND_ADDRESS:-127.0.0.1}:${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama-data:/root/.ollama
 

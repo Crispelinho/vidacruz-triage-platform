@@ -99,7 +99,7 @@ public class DomainServiceConfiguration {
 	}
 
 	@Bean
-	public ReportService reportService(ReportQueryRepository reportQueryRepository) {
-		return new ReportService(reportQueryRepository);
+	public ReportService reportService(ReportQueryRepository reportQueryRepository, ReportPolicy reportPolicy) {
+		return new ReportService(reportQueryRepository, reportPolicy);
 	}
 }
