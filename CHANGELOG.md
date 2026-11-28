@@ -2,6 +2,19 @@
 
 All notable changes to the Vida Cruz triage platform are documented in this file. The format follows Keep a Changelog and releases use semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Grafana dashboard: Redis latency is divided by the real command rate, units match the plotted values, the JDBC (Hikari) pool is shown, isolated 4xx/5xx responses are counted, a failed scrape no longer makes the error panel show lifetime totals, and counter panels stay green at any volume (#209).
+- LLM latency histograms have finer buckets, so calls cut off by the 15 s node timeout no longer read as 22 to 29 s (#209).
+- Handled 5xx responses and failed, timed-out or cancelled LLM provider attempts are marked as errors in traces. Their HTTP metric series now carry `ServerErrorResponse` in the `exception` and `error` labels (#209).
+- Outbox publication appears in the originating trace as a producer span, with the Kafka `traceparent` header unchanged; a publication cancelled mid-send is marked as failed (#209).
+- Monitoring gaps are covered by `triage_outbox_*` gauges, LLM circuit-breaker state metrics and seven Prometheus alert rules; no notification channel is configured. The circuit-breaker alert holds while a node cycles through half-open and clears for an idle half-open breaker (#209).
+- The outbox backlog read behind those gauges times out after 10 s and is not run again while in progress, so a hanging query cannot pile up on the connection pool or keep the last healthy values (#209).
+- Jaeger is pinned to `2.20.0` in Docker Compose and `k8s/local`, so the Grafana datasource can query it again; later releases removed the query API it uses (#209).
+- Test stability: the LLM attempt cancellation test no longer races the node timeout, and the `promtool` tests set the permissions they need on their temporary files (#209).
+
 ## [1.0.6] - 2026-11-28
 
 ### Fixed
