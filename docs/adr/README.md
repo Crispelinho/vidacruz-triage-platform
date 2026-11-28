@@ -31,6 +31,7 @@ Start here. This index lists the **canonical** record for each decision, where i
 | [ADR-13](ADR-13-sla-evaluation.md) | SLA evaluation: scheduled job + conditional `UPDATE` (RN-03) | Proposed | `SlaEvaluator`, `SlaEvaluationScheduler` |
 | [ADR-14](ADR-14-database-ownership-one-db-per-service.md) | One PostgreSQL database per service + Redis projection | Proposed | `docker-compose.yml`, Flyway migrations per service |
 | [ADR-15](ADR-15-persisted-sse-alerts.md) | RF-06 alerts: persisted `medical_alert` rows streamed over SSE | **Accepted** | `SlaEvaluator`, `AlertController`, `AlertChangeListener` |
+| [ADR-16](ADR-16-lexical-retrieval-for-delivery.md) | Lexical retrieval for the delivery; Gemini embeddings with re-ingestion deferred | Proposed | `LexicalEmbeddingAdapter`, `clinical-vector-store.embedding-provider` |
 
 > Two records share the number 12. Both keep it: `RequestFingerprint.java` cites ADR-12 for idempotency, and renumbering would require changing application code. Audit documents refer to them as "ADR-12 — Idempotency key" and "ADR-12 — AKS deployment". Each file cross-references the other.
 
