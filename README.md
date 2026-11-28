@@ -33,6 +33,8 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 | Grafana | `http://localhost:3000` | anonymous viewer; local admin password `admin-local` |
 | Jaeger | `http://localhost:16686` | local traces from both services |
 
+Published ports bind to `127.0.0.1` by default (`BIND_ADDRESS`, B-1). To expose them to the local network for evaluators on other machines, set `BIND_ADDRESS=0.0.0.0` and `GRAFANA_ADMIN_PASSWORD` in `.env` first. The Grafana default `admin-local` and the demo API keys are for local use only.
+
 Stop with `docker compose down`; keep data with `docker compose down` (volumes persist) or delete it with `docker compose down -v`.
 
 ## First request
