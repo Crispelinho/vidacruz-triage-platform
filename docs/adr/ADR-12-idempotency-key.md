@@ -1,5 +1,7 @@
 # ADR-12: Idempotency-Key replay for registration
 
+> **Number shared with [ADR-12 (AKS deployment)](ADR-12-aks-deployment.md).** Two distinct decisions carry 12. This file is the idempotency record; see the index in [README.md](README.md).
+
 - **Status:** Proposed. Not accepted. DEC-15 is "Accepted (user)" for the requirement scope and the roadmap calls this ADR "Proposed (accepted as scope by the user)", but this ADR itself is not accepted and its scope, key-format and cleanup values remain pending.
 - **Date:** 2026-11-25
 - **Deciders:** developer (pending)

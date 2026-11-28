@@ -20,7 +20,7 @@ Start here. This index lists the **canonical** record for each decision, where i
 | [ADR-02](ADR-02-assistant-kafka-consumer.md) | Assistant consumes `triaje.eventos` with reactor-kafka, all four events | Proposed | `TriageEventsConsumer` |
 | [ADR-03](ADR-03-transactional-outbox.md) | Transactional outbox for event publication (lease + `SKIP LOCKED`) | Proposed | `OutboxEventWriter`, `OutboxPublisher` |
 | [ADR-04](ADR-04-pgvector-jdbc-isolation.md) | pgvector as vector store; JDBC isolated on a bounded scheduler | Proposed | `PgvectorVectorStoreAdapter`, `VectorRepository` |
-| [ADR-05](ADR-05-assistant-llm-provider.md) | LLM chain (Ollama, Gemini, OpenCode) over reactive `WebClient`; embedding model | Proposed | `ResilientLLMRouter`, `*HttpLLMAdapter`, `LexicalEmbeddingAdapter` |
+| [ADR-05](ADR-05-assistant-llm-provider.md) | LLM chain (Ollama, Gemini, OpenCode) with Spring AI `ChatClient`; embedding model | Proposed | `ResilientLLMRouter`, `SpringAIChatAdapter`, `PiiRedactingLLMProvider`, `LexicalEmbeddingAdapter` |
 | [ADR-07](ADR-07-authentication-api-key.md) | Authentication with `X-API-Key`; JWT rejected | **Accepted** | `ApiKeyAuthenticationFilter` (both services) |
 | [ADR-08](ADR-08-urgency-projection-store.md) | Urgency projection in Redis with atomic Lua scripts | **Accepted** (amended) | `RedisUrgencyStateRepository`, `redis/*.lua` |
 | [ADR-09](ADR-09-circuit-breaker-degraded-mode.md) | Resilience4j circuit breaker per LLM node; 503 `LLM_UNAVAILABLE` degraded mode | Proposed | `ResilientLLMRouter`, `RAGExceptionHandler` |
@@ -31,8 +31,16 @@ Start here. This index lists the **canonical** record for each decision, where i
 | [ADR-13](ADR-13-sla-evaluation.md) | SLA evaluation: scheduled job + conditional `UPDATE` (RN-03) | Proposed | `SlaEvaluator`, `SlaEvaluationScheduler` |
 | [ADR-14](ADR-14-database-ownership-one-db-per-service.md) | One PostgreSQL database per service + Redis projection | Proposed | `docker-compose.yml`, Flyway migrations per service |
 | [ADR-15](ADR-15-persisted-sse-alerts.md) | RF-06 alerts: persisted `medical_alert` rows streamed over SSE | **Accepted** | `SlaEvaluator`, `AlertController`, `AlertChangeListener` |
+| [ADR-16](ADR-16-lexical-retrieval-for-delivery.md) | Lexical retrieval for the delivery; Gemini embeddings with re-ingestion deferred | Proposed | `LexicalEmbeddingAdapter`, `clinical-vector-store.embedding-provider` |
 
-> Two records share the number 12 for historical reasons. Audit documents dated before this index refer to them as "ADR-12 — Idempotency key" and "ADR-12 — AKS deployment". They are not renumbered, so those references stay valid.
+> Two records share the number 12. Both keep it: `RequestFingerprint.java` cites ADR-12 for idempotency, and renumbering would require changing application code. Audit documents refer to them as "ADR-12 — Idempotency key" and "ADR-12 — AKS deployment". Each file cross-references the other.
+
+## Open gates for the Proposed records with pending acceptance
+
+Evidence checked on 2026-11-28 (not a status change; see the acta for the full list):
+
+- **ADR-05:** measured cost (not measured; the ~140–150 USD/month figure is an estimate); live Ollama and OpenCode chat gates (only the Gemini five-run gate passed; OpenRouter runs failed with rate limits); runtime confirmation of the static Ollama keys; full runtime spike (only the offline `RuntimeConfigSpikeTest` exists); ADR-11 repo/image/history scan.
+- **ADR-11:** secret hygiene is PARTIAL. Rotation is recorded by owner attestation plus GitHub update metadata in [`secret-hygiene-rotation.md`](../audits/20261128/secret-hygiene-rotation.md), but the repo-history and image scans were not run (`trivy` not installed); ADR-05 target evidence stays open until the cost measurement and the ADR-05 functional gates close.
 
 ## Superseded records (do not implement)
 
@@ -42,12 +50,12 @@ Start here. This index lists the **canonical** record for each decision, where i
 | [ADR-06-escalation-notification-channel-webhook.md](ADR-06-escalation-notification-channel-webhook.md) | [ADR-15](ADR-15-persisted-sse-alerts.md) |
 | [ADR-06-notification-channel.md](ADR-06-notification-channel.md) | [ADR-15](ADR-15-persisted-sse-alerts.md) |
 | [ADR-07-authentication.md](ADR-07-authentication.md) | [ADR-07](ADR-07-authentication-api-key.md) |
+| [ADR-09-circuit-breaker-proposal.md](ADR-09-circuit-breaker-proposal.md) | [ADR-09](ADR-09-circuit-breaker-degraded-mode.md) |
 
 ## Annexes (supporting material, not decisions)
 
 | File | Supports | Content |
 |---|---|---|
-| [ADR-09-circuit-breaker-proposal.md](ADR-09-circuit-breaker-proposal.md) | ADR-09 | Earlier draft of the degraded-mode decision |
 | [ADR-09-architecture-diagram.md](ADR-09-architecture-diagram.md) | ADR-09 | Primary and fallback flow diagrams |
 | [ADR-09-failure-scenario-matrix.md](ADR-09-failure-scenario-matrix.md) | ADR-09 | Failure scenarios and expected behavior |
 | [ADR-09-model-equivalence-validation.md](ADR-09-model-equivalence-validation.md) | ADR-09 | Validation criteria for an alternative model |
