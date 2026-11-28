@@ -149,7 +149,6 @@ Owner decisions from the [2026-11-27 security review](docs/audits/20261127/secur
 | A-3 | Kafka SASL_SSL and event signing; enforce the NetworkPolicies (Azure CNI powered by Cilium) |
 | A-4 | One least-privilege PostgreSQL user per service, `sslmode=verify-full` and private networking instead of `publicNetworkAccess: Enabled` |
 | B-1 | Bind Compose ports to `127.0.0.1` through a `BIND_ADDRESS` variable (evaluators can still use `0.0.0.0`); Redis password and a non-default Grafana password locally |
-| B-2 | Range limit on the legacy `/triage/reports/*` endpoints |
 | B-3 | Validate `X-Correlation-Id` (format and length) before echoing and logging it |
 | B-4 | Size and rate limits on corpus ingestion to cap embedding costs |
 | B-5 | Remove Azure identifiers and personal data from versioned documentation |

@@ -9,7 +9,10 @@ import java.time.format.DateTimeParseException;
 import com.vidacruz.triageservice.domain.dto.LatencyPercentileReport;
 import com.vidacruz.triageservice.domain.dto.OperationHourReport;
 import com.vidacruz.triageservice.domain.dto.SlaOperationalReport;
+import com.vidacruz.triageservice.domain.exception.InvalidReportRequestException;
 import com.vidacruz.triageservice.domain.port.ReportQueryRepository;
+import com.vidacruz.triageservice.domain.report.ReportPeriod;
+import com.vidacruz.triageservice.domain.report.ReportPolicy;
 
 import reactor.core.publisher.Flux;
 
@@ -20,21 +23,45 @@ import reactor.core.publisher.Flux;
 public class ReportService {
 
 	private final ReportQueryRepository reports;
+	private final ReportPolicy policy;
 
-	public ReportService(ReportQueryRepository reports) {
+	public ReportService(ReportQueryRepository reports, ReportPolicy policy) {
 		this.reports = reports;
+		this.policy = policy;
 	}
 
+	/** B-2: the legacy routes need a bounded range, checked with the same policy as {@code /triage/reportes/operacion}. */
 	public Flux<OperationHourReport> operationByHour(String from, String to) {
-		return reports.operationByHour(parseInstant(from, false), parseInstant(to, true));
+		return Flux.defer(() -> {
+			ReportPeriod period = bounded(from, to);
+			return reports.operationByHour(period.from(), period.to());
+		});
 	}
 
 	public Flux<LatencyPercentileReport> percentileLatencyByLevel(String from, String to) {
-		return reports.latencyByLevel(parseInstant(from, false), parseInstant(to, true));
+		return Flux.defer(() -> {
+			ReportPeriod period = bounded(from, to);
+			return reports.latencyByLevel(period.from(), period.to());
+		});
 	}
 
 	public Flux<SlaOperationalReport> operationalSla(String from, String to) {
-		return reports.slaOperational(parseInstant(from, false), parseInstant(to, true));
+		return Flux.defer(() -> {
+			ReportPeriod period = bounded(from, to);
+			return reports.slaOperational(period.from(), period.to());
+		});
+	}
+
+	private ReportPeriod bounded(String from, String to) {
+		Instant desde = parseInstant(from, false);
+		if (desde == null) {
+			throw InvalidReportRequestException.missing("from");
+		}
+		Instant hasta = parseInstant(to, true);
+		if (hasta == null) {
+			throw InvalidReportRequestException.missing("to");
+		}
+		return policy.periodBetween(desde, hasta);
 	}
 
 	private static Instant parseInstant(String value, boolean upperBound) {
