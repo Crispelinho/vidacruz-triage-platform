@@ -1,5 +1,7 @@
 package com.vidacruz.triageservice.application.controller;
 
+import com.vidacruz.triageservice.application.filter.CorrelationId;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -67,8 +69,7 @@ public class ApiExceptionHandler {
 	}
 
 	private static String correlationId(ServerWebExchange exchange) {
-		String supplied = exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER);
-		return supplied == null || supplied.isBlank() ? UUID.randomUUID().toString() : supplied;
+		return CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER));
 	}
 
 	private static Mono<ApiError> withCorrelation(ServerWebExchange exchange, ApiError body) {
