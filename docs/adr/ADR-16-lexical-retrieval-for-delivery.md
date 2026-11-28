@@ -29,7 +29,7 @@ Reasons:
 3. **No external provider in the search path.** `docker compose up` works without keys, and the search path does not depend on a cloud provider's availability or terms.
 4. **Compatibility with the seed vectors.** The V4 seed fragments and the V6 lexical vectors stay valid without re-ingestion. Switching to option A requires re-embedding the corpus and recalibrating the threshold ([ADR-05](ADR-05-assistant-llm-provider.md) §Embedding and retrieval parameters).
 
-**Known limitation.** Lexical matching only finds fragments that share stems with the question. A paraphrase with no shared roots is missed. The delivery accepts this, and the answer is then the fixed no-evidence notice, not an invented answer.
+**Known limitation (design inference, not tested).** Lexical matching relies on shared stems with the question, so a paraphrase with no shared roots is expected to be missed. No test in the repository measures that miss rate. The delivery accepts this risk, and the answer is then the fixed no-evidence notice, not an invented answer.
 
 The chat route is unchanged and does use Spring AI (ADR-05).
 
@@ -39,7 +39,7 @@ Derived from the recorded evidence in [ADR-05](ADR-05-assistant-llm-provider.md)
 
 | Criterion | A. Gemini embeddings + re-ingestion | B. Lexical (chosen for delivery) |
 |---|---|---|
-| Quality with paraphrases | Measured on 6 probes × 5 runs: all 5/5 passing; minimum positive top score 0.7473 against negative query 0.5842 (`gemini-embedding-2`). No paraphrase test set with an acceptance criterion exists yet. | Lexical calibration: Q1 ≈ 0.29, Q2 ≈ 0.31, Q3 ≤ 0.14, threshold 0.20. Paraphrases without shared stems are not found. |
+| Quality with paraphrases | **Not directly comparable.** Measured on the six PROTO probes (PROTO-001, PROTO-002, four PROTO-003), 5 runs each, all 5/5 passing; minimum positive top score 0.7473 against negative query 0.5842 (`gemini-embedding-2`). No paraphrase set was run with this option. | **Measured on different queries.** `SeededCorpusRn05Test`: Q1 ≈ 0.29, Q2 ≈ 0.31 (both retrieve the right protocol above 0.20), Q3 ≤ 0.14 (rejected); two marker-less paraphrases pass the same filter. Not run on the Gemini option, so there is no head-to-head result. |
 | Spring AI / LangChain4j requirement | Would use Spring AI `EmbeddingModel` or a custom adapter. | Own adapter; the framework requirement is met by the Spring AI chat route (ADR-05). |
 | Work to switch | Full corpus re-embedding, migration, threshold recalibration (0.20 → 0.65 target) and a repeat of R-06 on the resulting commit. | None; current default. |
 | Risk | Remote dependency on every search; terms and availability of the provider; cost not measured. | Recall limited to lexical overlap. |
