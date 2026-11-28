@@ -1,0 +1,38 @@
+# CI of the local observability stack: dashboard queries, Prometheus alert rules (promtool) and the pinned Jaeger.
+# The tests run the Prometheus and Jaeger images named in docker-compose.yml, so they need only the Docker daemon and
+# the Python standard library of the runner.
+name: observability
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - observability/**
+      - docker-compose.yml
+      - k8s/local/local-jaeger.yaml
+      - .github/workflows/observability.yml
+  pull_request:
+    paths:
+      - observability/**
+      - docker-compose.yml
+      - k8s/local/local-jaeger.yaml
+      - .github/workflows/observability.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: observability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Test the dashboard, the alert rules and the pinned Jaeger
+        run: python3 -B -m unittest discover -s observability/tests -v

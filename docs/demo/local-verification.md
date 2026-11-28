@@ -131,11 +131,13 @@ Open `http://localhost:9090` to query Prometheus and `http://localhost:3000` for
 
 Platform alert rules live in `observability/prometheus/alerts.yml` and show on `http://localhost:9090/alerts`: target down, server error ratio, unavailable answer ratio, open LLM circuit breaker, urgency consumer lag, stalled outbox and outbox events flagged for review. They notify nobody (no Alertmanager) and are not the SLA alerts of `/triage/alertas`. They use the outbox gauges `triage_outbox_{pending,failing,requires_review,oldest_pending_age_seconds}` and `resilience4j_circuitbreaker_state`. To see one fire, stop the broker (`docker compose stop kafka`), register a patient and wait about three minutes for `OutboxPublishingStalled`; `docker compose start kafka` clears it.
 
-Check the rules and the dashboard queries with `promtool` (needs Docker):
+Check the rules and the dashboard queries with `promtool`, and the pinned Jaeger (needs Docker):
 
 ```bash
 python -m unittest discover -s observability/tests -v
 ```
+
+The `observability` workflow runs the same command on pull requests, and on pushes to `develop` and `main`, that change `observability/**`, `docker-compose.yml`, `k8s/local/local-jaeger.yaml` or the workflow itself.
 
 ## 8. NFR-16 — one trace across both services
 

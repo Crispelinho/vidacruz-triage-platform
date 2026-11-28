@@ -4,6 +4,10 @@ All notable changes to the Vida Cruz triage platform are documented in this file
 
 ## [Unreleased]
 
+### Added
+
+- `observability` CI workflow that runs the dashboard, Prometheus alert rule and pinned Jaeger tests on Linux when the observability stack changes.
+
 ### Fixed
 
 - Grafana dashboard: Redis latency is divided by the real command rate, units match the plotted values, the JDBC (Hikari) pool is shown, isolated 4xx/5xx responses are counted, a failed scrape no longer makes the error panel show lifetime totals, and counter panels stay green at any volume (#209).
