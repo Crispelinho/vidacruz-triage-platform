@@ -1,0 +1,191 @@
+{
+    "artifact":  "/out/assistant-local.tar",
+    "os":  "ubuntu 26.04",
+    "scanner":  "0.76.2",
+    "generatedAt":  "2026-11-28T22:45:44Z",
+    "total":  26,
+    "findings":  [
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-106451",
+                         "package":  "at.yawk.lz4:lz4-java",
+                         "installed":  "1.10.1",
+                         "fixed":  "1.11.4"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-89407",
+                         "package":  "com.fasterxml.jackson.core:jackson-core",
+                         "installed":  "2.21.4",
+                         "fixed":  "2.18.11, 2.21.7, 2.22.3"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-89425",
+                         "package":  "com.fasterxml.jackson.core:jackson-core",
+                         "installed":  "2.21.4",
+                         "fixed":  "2.21.7, 2.22.3, 2.18.11"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-68497",
+                         "package":  "com.fasterxml.jackson.core:jackson-databind",
+                         "installed":  "2.21.4",
+                         "fixed":  "2.18.10, 2.21.6, 2.22.2"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-91776",
+                         "package":  "com.fasterxml.jackson.core:jackson-databind",
+                         "installed":  "2.21.4",
+                         "fixed":  "2.18.11, 2.21.7, 2.22.3"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-91777",
+                         "package":  "com.fasterxml.jackson.core:jackson-databind",
+                         "installed":  "2.21.4",
+                         "fixed":  "2.21.7, 2.18.11, 2.22.3"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-102554",
+                         "package":  "com.google.guava:guava",
+                         "installed":  "33.4.0-jre",
+                         "fixed":  "33.7.2"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-59901",
+                         "package":  "io.netty:netty-codec",
+                         "installed":  "4.1.135.Final",
+                         "fixed":  "4.1.136.Final"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-55831",
+                         "package":  "io.netty:netty-codec-http",
+                         "installed":  "4.1.135.Final",
+                         "fixed":  "4.2.16.Final, 4.1.136.Final"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-55833",
+                         "package":  "io.netty:netty-codec-http",
+                         "installed":  "4.1.135.Final",
+                         "fixed":  "4.2.16.Final, 4.1.136.Final"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-56745",
+                         "package":  "io.netty:netty-codec-http",
+                         "installed":  "4.1.135.Final",
+                         "fixed":  "4.2.16.Final, 4.1.136.Final"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-56819",
+                         "package":  "io.netty:netty-codec-http2",
+                         "installed":  "4.1.135.Final",
+                         "fixed":  "4.2.16.Final, 4.1.136.Final"
+                     },
+                     {
+                         "severity":  "CRITICAL",
+                         "vulnerabilityId":  "CVE-2026-75595",
+                         "package":  "io.netty:netty-handler",
+                         "installed":  "4.1.135.Final",
+                         "fixed":  "4.2.17.Final, 4.1.137.Final"
+                     },
+                     {
+                         "severity":  "CRITICAL",
+                         "vulnerabilityId":  "CVE-2026-8763",
+                         "package":  "org.bouncycastle:bcprov-jdk18on",
+                         "installed":  "1.80.2",
+                         "fixed":  "1.85"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-13506",
+                         "package":  "org.bouncycastle:bcprov-jdk18on",
+                         "installed":  "1.80.2",
+                         "fixed":  "1.85"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-54291",
+                         "package":  "org.postgresql:postgresql",
+                         "installed":  "42.7.11",
+                         "fixed":  "42.7.12"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-41712",
+                         "package":  "org.springframework.ai:spring-ai-client-chat",
+                         "installed":  "1.1.1",
+                         "fixed":  "1.0.7, 1.1.6, 2.0.0-M6"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-41713",
+                         "package":  "org.springframework.ai:spring-ai-client-chat",
+                         "installed":  "1.1.1",
+                         "fixed":  "1.0.7, 1.1.6"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-41712",
+                         "package":  "org.springframework.ai:spring-ai-model",
+                         "installed":  "1.1.1",
+                         "fixed":  "1.0.7, 1.1.6, 2.0.0-M6"
+                     },
+                     {
+                         "severity":  "CRITICAL",
+                         "vulnerabilityId":  "CVE-2026-22738",
+                         "package":  "org.springframework.ai:spring-ai-vector-store",
+                         "installed":  "1.1.1",
+                         "fixed":  "1.0.5, 1.1.4"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-22729",
+                         "package":  "org.springframework.ai:spring-ai-vector-store",
+                         "installed":  "1.1.1",
+                         "fixed":  "1.1.3, 1.0.4"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-40967",
+                         "package":  "org.springframework.ai:spring-ai-vector-store",
+                         "installed":  "1.1.1",
+                         "fixed":  "1.0.6, 1.1.5"
+                     },
+                     {
+                         "severity":  "CRITICAL",
+                         "vulnerabilityId":  "CVE-2026-47890",
+                         "package":  "org.springframework:spring-webflux",
+                         "installed":  "6.2.19",
+                         "fixed":  "7.0.9"
+                     },
+                     {
+                         "severity":  "CRITICAL",
+                         "vulnerabilityId":  "CVE-2026-47892",
+                         "package":  "org.springframework:spring-webflux",
+                         "installed":  "6.2.19",
+                         "fixed":  "7.0.9"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-108106",
+                         "package":  "org.xerial.snappy:snappy-java",
+                         "installed":  "1.1.10.5",
+                         "fixed":  "1.1.10.9"
+                     },
+                     {
+                         "severity":  "HIGH",
+                         "vulnerabilityId":  "CVE-2026-93451",
+                         "package":  "org.xerial.snappy:snappy-java",
+                         "installed":  "1.1.10.5",
+                         "fixed":  "1.1.10.9"
+                     }
+                 ]
+}
