@@ -11,7 +11,7 @@
 - **Azure subscription:** Azure for Students (id redacted)
 - **Region:** `northcentralus`
 - **Resource group:** `vidacruz-rg`
-- **Cluster:** AKS `vidacruz-aks` (public host `vidacruz-l7rsr6.northcentralus.cloudapp.azure.com`), node `Standard_B4as_v2`
+- **Cluster:** AKS `vidacruz-aks` (public host `<public-host>`), node `Standard_B4as_v2`
 - **ADR/requirement:** ADR-11 R-06 / T-24
 
 ## Preconditions
@@ -55,7 +55,7 @@
 - [x] No manual `kubectl scale` workaround was needed for the v1.0.5/v1.0.6 deploys.
 - [x] No manual post-deploy patching required in the clean rerun: the four HTTPRoutes were reconciled from IaC. D-1 remains as the history of the earlier cycle.
 - [x] v1.0.5 deploy run URL attached above.
-- [x] Clean provision output/log captured (redacted, not committed): `clean-provision-v106.log`; final line `Provisioned. Public host of the APIs: https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com`.
+- [x] Clean provision output/log captured (redacted, not committed): `clean-provision-v106.log`; final line `Provisioned. Public host of the APIs: https://<public-host>`.
 - [x] AKS node SKU confirmed: `Standard_B4as_v2`.
 - [x] PostgreSQL SKU/region confirmed from the v1.0.4 provision record: `Standard_B1ms` / `northcentralus`.
 

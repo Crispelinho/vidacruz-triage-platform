@@ -11,7 +11,7 @@
 | Docker | Compose y Desktop Kubernetes con contexto `docker-desktop` |
 | kubectl / kubelogin | En `PATH` para Azure; `--context docker-desktop` para local |
 | kubeconfig de Azure | Ruta local a `vidacruz-aks`; nunca se commitea |
-| Host público | `https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com` |
+| Host público | `https://<public-host>` |
 | Secretos | Nombres y valores existentes en GitHub/AKS; **no se renombran ni se imprimen** |
 | Colección Postman | Local: `postman/vidacruz-local-demo.postman_collection.json` + `postman/vidacruz-local.postman_environment.json`. Azure: colección exportada sin valores; **no versionar con claves reales** |
 | Concurrencia | Ninguna ejecución activa de `deploy-azure` (`deploy.yml:21-23`) |
@@ -110,7 +110,7 @@ Comprobar las 16 URL de Swagger/OpenAPI/WebJars y `/ops/{triage,asistente}/healt
 
 ```powershell
 npx newman run ./azure-collection.no-secrets.json `
-  --env-var "baseUrl=https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com" `
+  --env-var "baseUrl=https://<public-host>" `
   --env-var "triageApiKey=$env:TRIAGE_API_KEY" `
   --env-var "asistenteApiKey=$env:ASSISTANT_API_KEY" `
   --reporters cli,json --reporter-json-export ./newman.json
@@ -123,7 +123,7 @@ La colección Azure no está versionada en esta rama porque la copia utilizada g
 ```powershell
 pwsh -NoProfile -File ./scripts/verify-azure-r6.ps1 `
   -Kubeconfig '<ruta-al-kubeconfig>' `
-  -PublicHost 'https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com' `
+  -PublicHost 'https://<public-host>' `
   -ReportPath ./azure-r6.txt
 ```
 
@@ -136,7 +136,7 @@ Si aparece `400` en todos los POST autenticados, es un defecto de codificación 
 ```powershell
 pwsh -NoProfile -File ./scripts/verify-azure-chat-five-runs.ps1 `
   -Kubeconfig '<ruta-al-kubeconfig>' `
-  -PublicHost 'https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com' `
+  -PublicHost 'https://<public-host>' `
   -ReportPath ./azure-chat-five-runs.txt
 ```
 
