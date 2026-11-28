@@ -148,8 +148,7 @@ Owner decisions from the [2026-11-27 security review](docs/audits/20261127/secur
 | A-2 | Reserve protocol codes and add a `trusted` flag to ingested documents, so an ingested document cannot impersonate an official protocol citation |
 | A-3 | Kafka SASL_SSL and event signing; enforce the NetworkPolicies (Azure CNI powered by Cilium) |
 | A-4 | One least-privilege PostgreSQL user per service, `sslmode=verify-full` and private networking instead of `publicNetworkAccess: Enabled` |
-| B-1 | Bind Compose ports to `127.0.0.1` through a `BIND_ADDRESS` variable (evaluators can still use `0.0.0.0`); Redis password and a non-default Grafana password locally |
-| B-3 | Validate `X-Correlation-Id` (format and length) before echoing and logging it |
+| B-1 (partial) | Redis password (`requirepass`) in Compose and in the clinical service configuration. Compose ports are bound to `127.0.0.1` through `BIND_ADDRESS`; the Grafana default `admin-local` is documented as local-only |
 | CI/CD secrets | After the next `develop` → `main` release, delete the repository-level copies of the seven secrets (already inside `azure`) and the empty `gemini-verification` and `openrouter-verification` environments. Not done earlier on purpose: on `main`, `deploy.yml` already reads them from `azure`, but the two real-provider verifications still use the old environments and would lose `GEMINI_API_KEY` / `OPENROUTER_API_KEY` |
 
 ## Known limits
