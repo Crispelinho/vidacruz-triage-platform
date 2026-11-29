@@ -1,0 +1,13 @@
+# Temporary exceptions for the two Spring Framework CVEs that need a major upgrade to 7.0.9.
+# Owner: Crispelinho. Follow-up: issue #221. These entries expire automatically on 2026-12-31.
+vulnerabilities:
+  - id: CVE-2026-47890
+    expired_at: 2026-12-31
+    statement: >-
+      Fixed only in Spring Framework 7.0.9, which requires the Spring Boot 4.1 migration tracked in issue #221.
+      Accepted until that migration lands.
+  - id: CVE-2026-47892
+    expired_at: 2026-12-31
+    statement: >-
+      Fixed only in Spring Framework 7.0.9, which requires the Spring Boot 4.1 migration tracked in issue #221.
+      Accepted until that migration lands.
