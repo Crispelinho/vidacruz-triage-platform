@@ -5,12 +5,12 @@
 #   both services -> PostgreSQL:5432 (Azure Flexible Server, outside the cluster)
 #   clinical-assistant-service -> HTTPS:443 on public addresses only (Gemini, OpenCode)
 #   every pod -> cluster DNS
+#   triage-service, clinical-assistant-service -> jaeger:4318 (OTLP/HTTP traces)
 #   a Prometheus scraper (pods labelled app.kubernetes.io/name=prometheus, any namespace) -> both services
 #
-# ENFORCEMENT: NetworkPolicy needs a policy engine. infra/azure/main.bicep sets no networkProfile.networkPolicy, and
-# Docker Desktop and Minikube (default CNI) enforce none, so TODAY these objects are accepted and IGNORED. They are
-# the reviewed allow-list for when an engine is enabled (for example Azure CNI powered by Cilium); see the security
-# backlog in README.md. Then verify the flows below before relying on them.
+# ENFORCEMENT: infra/azure/main.bicep sets networkDataplane and networkPolicy to cilium, so AKS enforces these
+# objects. Docker Desktop and Minikube (default CNI) enforce none, so they are IGNORED there. Verify the flows below
+# with a smoke test (an agnhost pod, allowed and denied) after the cluster is restored; counting objects proves nothing.
 #
 # Not affected: kubelet probes (host traffic), kubectl port-forward, the long-lived SSE stream /triage/alertas/stream
 # (an allowed Gateway connection is not cut), and Let's Encrypt HTTP-01 solvers (they run in vidacruz-edge, which has
@@ -68,6 +68,14 @@ spec:
         - protocol: TCP
           port: 8081
   egress:
+    # OTLP/HTTP traces to the in-cluster collector (infra/k8s/jaeger.yaml).
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: jaeger
+      ports:
+        - protocol: TCP
+          port: 4318
     - to:
         - podSelector:
             matchLabels:
@@ -106,6 +114,14 @@ spec:
         - protocol: TCP
           port: 8082
   egress:
+    # OTLP/HTTP traces to the in-cluster collector (infra/k8s/jaeger.yaml).
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: jaeger
+      ports:
+        - protocol: TCP
+          port: 4318
     - to:
         - podSelector:
             matchLabels:
@@ -204,3 +220,26 @@ spec:
       ports:
         - protocol: TCP
           port: 9092
+---
+# Trace collector: accepts OTLP only from the two services. Its UI (16686) is not allowed from any pod; use
+# kubectl port-forward, which bypasses NetworkPolicy. Egress has no rules, so it can only resolve DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jaeger
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: jaeger
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: triage-service
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: clinical-assistant-service
+      ports:
+        - protocol: TCP
+          port: 4318
