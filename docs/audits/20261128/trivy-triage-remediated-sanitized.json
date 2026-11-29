@@ -1,0 +1,21 @@
+{
+    "artifact":  "triage:remediated",
+    "scanner":  "0.76.2",
+    "total":  2,
+    "findings":  [
+                     {
+                         "severity":  "CRITICAL",
+                         "vulnerabilityId":  "CVE-2026-47890",
+                         "package":  "org.springframework:spring-webflux",
+                         "installed":  "6.2.19",
+                         "fixed":  "7.0.9"
+                     },
+                     {
+                         "severity":  "CRITICAL",
+                         "vulnerabilityId":  "CVE-2026-47892",
+                         "package":  "org.springframework:spring-webflux",
+                         "installed":  "6.2.19",
+                         "fixed":  "7.0.9"
+                     }
+                 ]
+}
