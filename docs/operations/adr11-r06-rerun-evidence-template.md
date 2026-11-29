@@ -68,6 +68,6 @@
 
 ## Outcome
 
-- **Status:** PARTIAL. Functional verification, clean infrastructure reproducibility and budget evidence are complete; secret rotation/image scan is not.
-- **ADR-11 acceptance impact:** None. ADR-11 stays `Proposed`; only the secret-rotation/image-scan gate remains open in ADR-11, alongside the ADR-05 functional/cost gates.
-- **Next action:** attach the credential rotation/image-scan record, then reassess ADR-11 for promotion. ADR-05 still requires measured cost, a full runtime spike and five runs per chat probe.
+- **Status:** PARTIAL. Functional verification, clean infrastructure reproducibility, budget evidence and credential detection are complete; the `environment: azure` protection gap remains.
+- **ADR-11 acceptance impact:** None. ADR-11 stays `Proposed`; the secret-hygiene gate is unchecked because of the `environment: azure` gap. Azure infrastructure cost is measured at USD 4.0013 (PR #235) and LLM inference cost has a price-based estimate of USD 0.00 (PR #242, billing verification deferred to issue #241); they are separate categories.
+- **Next action:** wait for the owner to deploy the full Azure environment and supply a shared trace. The resource group was deleted on 2026-11-28 for zero cost, so no new deployment is assumed (`docs/audits/20261128/secret-scan-repo-history-images.md`). ADR-05 still requires a full runtime spike and live OpenCode coverage; no promotion is authorized.

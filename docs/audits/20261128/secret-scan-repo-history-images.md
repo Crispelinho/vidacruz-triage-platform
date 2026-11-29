@@ -1,5 +1,7 @@
 # Repo / history / image secret scan (2026-11-28)
 
+> **Superseded in part (2026-11-28):** this record calls the entropy scan and image filesystem scan unavailable. Both were subsequently executed with gitleaks 8.30.1 and trivy 0.76.2; see [`secret-scanner-gitleaks-trivy.md`](secret-scanner-gitleaks-trivy.md). The `environment: azure` gap and the zero-cost resource-group deletion recorded below remain unchanged.
+
 ## Scope
 
 Executable ADR-11 secret-hygiene evidence at `develop` `593abe2`. Harness:
