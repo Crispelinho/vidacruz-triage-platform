@@ -54,11 +54,9 @@ jobs:
         run: docker build --file clinical-assistant-service/deployment/Dockerfile --tag clinical-assistant-service:${{ github.sha }} clinical-assistant-service/clinical-assistant-service
 
       # M-4: SCA on the image that is deployed. Trivy scans the OS packages and the Java libraries inside the Spring
-      # Boot jar and reports HIGH or CRITICAL findings (CVSS >= 7) that have a fixed version. REPORT-ONLY by default:
-      # the step is marked failed but the job passes. Set the repository variable SCA_BLOCKING=true to make it block.
-      # Dependabot (.github/dependabot.yml) proposes the upgrades.
+      # Boot jar. HIGH and CRITICAL findings with a fixed version fail the job. The two Spring Framework entries in
+      # .trivyignore.yaml are temporary and expire on 2026-12-31 (issue #221); Dependabot proposes the upgrades.
       - name: Scan the image for vulnerabilities
-        continue-on-error: ${{ vars.SCA_BLOCKING != 'true' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: clinical-assistant-service:${{ github.sha }}
@@ -67,4 +65,15 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
           format: table
+          output: trivy-clinical-assistant-service.txt
+          trivyignores: .trivyignore.yaml
           version: v0.76.2
+
+      - name: Keep the Trivy report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: clinical-assistant-service-trivy-report
+          path: trivy-clinical-assistant-service.txt
+          retention-days: 7
+          if-no-files-found: warn
