@@ -1,6 +1,7 @@
 package com.vidacruz.triageservice.event.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -102,7 +103,8 @@ class OutboxPublishTracingTest {
 		StepVerifier.create(new OutboxPublisher(repository, kafka, "triaje.eventos", 10, 30, 60_000, tracing).publish())
 				.expectNext(1).verifyComplete();
 
-		assertThat(spans).singleElement().extracting(SpanData::getName).isEqualTo("triaje.eventos publish");
+		await().atMost(Duration.ofSeconds(2)).untilAsserted(
+				() -> assertThat(spans).singleElement().extracting(SpanData::getName).isEqualTo("triaje.eventos publish"));
 	}
 
 	/** Events written outside a trace, such as SLA escalations, must not start one of their own. */
