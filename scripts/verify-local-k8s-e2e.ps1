@@ -6,6 +6,8 @@
     [string]$Namespace = 'vidacruz',
     [string]$TriageApiKey = 'local-triage-key',
     [string]$AssistantApiKey = 'local-assistant-key',
+    [string]$TraceId = 'c4e7a1b83d6f20954c7b9e2a6d8f3051',
+    [string]$SpanId = '0b1c2d3e4f506172',
     [string]$ReportPath = (Join-Path $env:TEMP 'vidacruz-local-k8s-e2e.txt')
 )
 
@@ -16,8 +18,8 @@ $assistant = $AssistantBaseUrl
 $jaeger = $JaegerBaseUrl
 $triageKey = $TriageApiKey
 $assistantKey = $AssistantApiKey
-$traceId = 'c4e7a1b83d6f20954c7b9e2a6d8f3051'
-$spanId = '0b1c2d3e4f506172'
+$traceId = $TraceId
+$spanId = $SpanId
 $ssePath = Join-Path $env:TEMP 'vidacruz-local-k8s-sse-v5.txt'
 $sseCmd = Join-Path $env:TEMP 'vidacruz-local-k8s-sse-v5.cmd'
 

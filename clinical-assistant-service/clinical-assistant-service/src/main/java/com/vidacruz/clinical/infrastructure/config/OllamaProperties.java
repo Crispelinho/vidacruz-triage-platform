@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(prefix = "ollama")
 public record OllamaProperties(@DefaultValue("http://localhost:11434") String url,
-		@DefaultValue("llama3.1:8b") String model, @DefaultValue("15s") Duration timeout,
+		@DefaultValue("qwen2.5:0.5b") String model, @DefaultValue("15s") Duration timeout,
 		@DefaultValue Fixture fixture) {
 
 	public OllamaProperties {
