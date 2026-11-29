@@ -7,10 +7,9 @@
 #   every pod -> cluster DNS
 #   a Prometheus scraper (pods labelled app.kubernetes.io/name=prometheus, any namespace) -> both services
 #
-# ENFORCEMENT: NetworkPolicy needs a policy engine. infra/azure/main.bicep sets no networkProfile.networkPolicy, and
-# Docker Desktop and Minikube (default CNI) enforce none, so TODAY these objects are accepted and IGNORED. They are
-# the reviewed allow-list for when an engine is enabled (for example Azure CNI powered by Cilium); see the security
-# backlog in README.md. Then verify the flows below before relying on them.
+# ENFORCEMENT: infra/azure/main.bicep sets networkDataplane and networkPolicy to cilium, so AKS enforces these
+# objects. Docker Desktop and Minikube (default CNI) enforce none, so they are IGNORED there. Verify the flows below
+# with a smoke test (an agnhost pod, allowed and denied) after the cluster is restored; counting objects proves nothing.
 #
 # Not affected: kubelet probes (host traffic), kubectl port-forward, the long-lived SSE stream /triage/alertas/stream
 # (an allowed Gateway connection is not cut), and Let's Encrypt HTTP-01 solvers (they run in vidacruz-edge, which has
