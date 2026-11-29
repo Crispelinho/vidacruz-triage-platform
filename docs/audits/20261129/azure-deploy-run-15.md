@@ -38,3 +38,18 @@
 | Steps | `Set up job`, `actions/checkout`, `azure/login`, `azure/use-kubelogin`, `Build, push and deploy`, both post steps and `Complete job`: all `success` |
 
 Both runs are duplicate dispatches of the same commit. Neither run includes R-06 functional verification, a Newman result, a row-level PostgreSQL check or a shared trace; those remain separate evidence items.
+
+## Owner-reported cluster state (2026-11-29)
+
+Reported by the owner from inside the `vidacruz` cluster after run #16 completed. Metadata only: workload availability and key names; no key values, prompts, answers or patient data. This is an owner report, not a log or test artifact inspected in this repository.
+
+| Workload | Reported state |
+|---|---|
+| `triage-service` | 2/2 available; one pod restarted once with a termination error, under investigation |
+| `clinical-assistant-service` | 2/2 available |
+| `jaeger` | 1/1 available; the earlier wait-container failure no longer occurs |
+| `kafka-0`, `redis-0` | running since creation |
+
+Reviewer keys: each service Secret reportedly contains `TRIAGE_REVIEWER_API_KEY` / `ASSISTANT_REVIEWER_API_KEY`. Only the key names were checked; values were neither read nor recorded.
+
+Not yet evidenced: the cause of the `triage-service` restart, public-route checks from outside the cluster with the correct key, a shared trace, and an R-06 functional rerun. This report does not close any gate or authorize promotion.
