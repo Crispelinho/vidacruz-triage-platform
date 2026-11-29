@@ -17,8 +17,12 @@ repositories {
 	mavenCentral()
 }
 
-extra["springAiVersion"] = "1.1.1"
+extra["springAiVersion"] = "1.1.8"
 extra["springCloudVersion"] = "2025.0.3"
+// Managed-version overrides for HIGH/CRITICAL CVE remediation (ADR-11 scanner evidence).
+extra["jackson-bom.version"] = "2.21.7"
+extra["netty.version"] = "4.1.137.Final"
+extra["postgresql.version"] = "42.7.12"
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -65,6 +69,15 @@ dependencyManagement {
 	imports {
 		mavenBom("org.springframework.ai:spring-ai-bom:${property("springAiVersion")}")
 		mavenBom("org.springframework.cloud:spring-cloud-dependencies:${property("springCloudVersion")}")
+	}
+	dependencies {
+		dependency("com.google.guava:guava:33.7.2-jre")
+		dependency("org.bouncycastle:bcprov-jdk18on:1.85")
+		dependency("org.xerial.snappy:snappy-java:1.1.10.9")
+		dependency("at.yawk.lz4:lz4-java:1.11.4")
+		// Spring AI 1.1.8 pulls MCP SDK 0.18.3; the CVE fix starts at 1.0.0.
+		dependency("io.modelcontextprotocol.sdk:mcp-core:1.0.0")
+		dependency("io.modelcontextprotocol.sdk:mcp-json-jackson2:1.0.0")
 	}
 }
 
