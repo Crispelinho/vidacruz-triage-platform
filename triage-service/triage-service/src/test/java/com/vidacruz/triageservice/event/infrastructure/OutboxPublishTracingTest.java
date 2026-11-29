@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.Test;
@@ -48,7 +50,7 @@ class OutboxPublishTracingTest {
 		StepVerifier.create(tracing.traced(TRACEPARENT, "triaje.eventos", Mono.just("sent")))
 				.expectNext("sent").verifyComplete();
 
-		assertThat(spans).singleElement().satisfies(span -> {
+		assertThat(awaitSpans(1)).singleElement().satisfies(span -> {
 			assertThat(span.getName()).isEqualTo("triaje.eventos publish");
 			assertThat(span.getKind()).isEqualTo(SpanKind.PRODUCER);
 			assertThat(span.getTraceId()).isEqualTo(TRACE_ID);
@@ -66,7 +68,7 @@ class OutboxPublishTracingTest {
 		StepVerifier.create(tracing.traced(TRACEPARENT, "triaje.eventos", failure))
 				.expectError(IllegalStateException.class).verify(Duration.ofSeconds(5));
 
-		assertThat(spans).singleElement().satisfies(span -> {
+		assertThat(awaitSpans(1)).singleElement().satisfies(span -> {
 			assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
 			assertThat(span.toString()).doesNotContain("SECRET");
 		});
@@ -80,7 +82,7 @@ class OutboxPublishTracingTest {
 				.thenCancel()
 				.verify(Duration.ofSeconds(5));
 
-		assertThat(spans).singleElement().satisfies(span -> {
+		assertThat(awaitSpans(1)).singleElement().satisfies(span -> {
 			assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
 			assertThat(span.getStatus().getDescription()).isEqualTo("Outbox publication cancelled");
 		});
@@ -102,7 +104,7 @@ class OutboxPublishTracingTest {
 		StepVerifier.create(new OutboxPublisher(repository, kafka, "triaje.eventos", 10, 30, 60_000, tracing).publish())
 				.expectNext(1).verifyComplete();
 
-		assertThat(spans).singleElement().extracting(SpanData::getName).isEqualTo("triaje.eventos publish");
+		assertThat(awaitSpans(1)).singleElement().extracting(SpanData::getName).isEqualTo("triaje.eventos publish");
 	}
 
 	/** Events written outside a trace, such as SLA escalations, must not start one of their own. */
@@ -114,6 +116,19 @@ class OutboxPublishTracingTest {
 				.expectNext("sent").verifyComplete();
 
 		assertThat(spans).isEmpty();
+	}
+
+	/**
+	 * Reactor propagates the terminal signal before running a {@code doFinally} hook, so the span can be exported just
+	 * after the publisher has already completed. Wait a bounded time instead of asserting on a list that may still be
+	 * empty.
+	 */
+	private List<SpanData> awaitSpans(int expected) {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+		while (spans.size() < expected && System.nanoTime() < deadline) {
+			LockSupport.parkNanos(10_000_000L);
+		}
+		return spans;
 	}
 
 	private static OutboxPublishTracing tracing(List<SpanData> sink) {
