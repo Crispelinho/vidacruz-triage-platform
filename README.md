@@ -105,14 +105,15 @@ For the technical-test review, start here:
 
 ### Verifying the Azure deployment from any machine
 
-When the Azure environment is up, health, readiness and metrics are reachable from any IP under `/ops` on the public host (no IP allow-list). Health needs no key and shows only the status; `/prometheus` needs `X-API-Key`. Evaluators get a separate, revocable reviewer key through a secure channel.
+When the Azure environment is up, health and readiness are reachable from any IP under `/ops` on the public host (no IP allow-list). Health needs no key and shows only the status. The `/prometheus` endpoints need the owner key, because they require the `metrics:read` scope. The evaluators' reviewer key (`TRIAGE_REVIEWER_API_KEY` / `ASSISTANT_REVIEWER_API_KEY`) can call the API but is refused on `/prometheus` with `403`, by design (M-2: reviewer keys have no metrics scope). Evaluators get their reviewer key through a secure channel.
 
 ```bash
 HOST=<public host printed by deploy.ps1>
 curl -s https://$HOST/ops/triage/health/readiness
 curl -s https://$HOST/ops/asistente/health/liveness
-curl -s -H "X-API-Key: $REVIEWER_KEY" https://$HOST/ops/triage/prometheus | head
-curl -s -H "X-API-Key: $REVIEWER_KEY" https://$HOST/ops/asistente/prometheus | head
+# Owner key only: a reviewer key gets 403 here
+curl -s -H "X-API-Key: $OWNER_KEY" https://$HOST/ops/triage/prometheus | head
+curl -s -H "X-API-Key: $OWNER_KEY" https://$HOST/ops/asistente/prometheus | head
 ```
 
 The route table and the manual GitHub settings (a single protected environment `azure` for deployment and the real-provider verifications, optional `*_REVIEWER_API_KEY` secrets) are in [`docs/operations/despliegue-azure-y-pruebas.md`](docs/operations/despliegue-azure-y-pruebas.md) (sections 1.8 and 1.9).
