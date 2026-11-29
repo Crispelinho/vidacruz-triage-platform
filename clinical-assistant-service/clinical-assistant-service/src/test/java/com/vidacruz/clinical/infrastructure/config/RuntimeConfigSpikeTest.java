@@ -54,7 +54,7 @@ class RuntimeConfigSpikeTest {
 
             OllamaProperties ollama = context.getBean(OllamaProperties.class);
             assertThat(ollama.url()).isEqualTo("http://localhost:11434");
-            assertThat(ollama.model()).isEqualTo("llama3.1:8b");
+            assertThat(ollama.model()).isEqualTo("qwen2.5:0.5b");
             assertThat(ollama.timeout()).isEqualTo(Duration.ofSeconds(15));
 
             GeminiProperties gemini = context.getBean(GeminiProperties.class);

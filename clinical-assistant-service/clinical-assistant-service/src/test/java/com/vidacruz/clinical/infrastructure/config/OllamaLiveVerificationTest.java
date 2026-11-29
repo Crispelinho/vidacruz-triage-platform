@@ -44,7 +44,7 @@ class OllamaLiveVerificationTest {
 
 	private static final String BASE_URL = System.getenv().getOrDefault("OLLAMA_BASE_URL", "http://127.0.0.1:11434");
 
-	private static final String MODEL = System.getenv().getOrDefault("OLLAMA_MODEL", "llama3.1:8b");
+	private static final String MODEL = System.getenv().getOrDefault("OLLAMA_MODEL", "qwen2.5:0.5b");
 
 	private static final int RUNS = 5;
 
