@@ -8,6 +8,11 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+  r2dbc:
+    # Sized with the JDBC pool below for the shared PostgreSQL (max_connections 50): see JdbcConfiguration.
+    pool:
+      initial-size: 1
+      max-size: 5
   flyway:
     # Flyway owns the schema (ADR-04). Runs over the explicit JDBC DataSource (see JdbcConfiguration).
     enabled: true
