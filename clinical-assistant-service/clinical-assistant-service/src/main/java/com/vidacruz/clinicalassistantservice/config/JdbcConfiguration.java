@@ -2,6 +2,7 @@ package com.vidacruz.clinicalassistantservice.config;
 
 import javax.sql.DataSource;
 
+import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
@@ -27,11 +28,16 @@ class JdbcConfiguration {
 	DataSource dataSource(DataSourceProperties properties, ObjectProvider<JdbcConnectionDetails> connectionDetails) {
 		// Test containers expose their coordinates through JdbcConnectionDetails; production uses spring.datasource.*
 		JdbcConnectionDetails details = connectionDetails.getIfAvailable(() -> fromProperties(properties));
-		return DataSourceBuilder.create()
+		// Hikari's default of 10 per pod doubles the connections the shared PostgreSQL can give. The blocking pgvector
+		// calls run on at most RAG thread-cap (4) threads, so 5 leaves one connection for Flyway and bursts.
+		HikariDataSource dataSource = DataSourceBuilder.create()
+				.type(HikariDataSource.class)
 				.url(details.getJdbcUrl())
 				.username(details.getUsername())
 				.password(details.getPassword())
 				.build();
+		dataSource.setMaximumPoolSize(5);
+		return dataSource;
 	}
 
 	private static JdbcConnectionDetails fromProperties(DataSourceProperties properties) {

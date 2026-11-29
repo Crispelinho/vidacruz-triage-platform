@@ -8,9 +8,11 @@ spring:
     url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/vidacruz_triage}
     username: ${TRIAGE_DB_USER:triage_app}
     password: ${TRIAGE_DB_PASSWORD:}
+    # Sized for the shared PostgreSQL (Standard_B1ms, max_connections 50): 2 pods, plus one extra pod during a rolling
+    # update, must stay under the non-superuser budget (50 minus the superuser reserve), together with clinical-assistant.
     pool:
-      initial-size: 2
-      max-size: 10
+      initial-size: 1
+      max-size: 5
   flyway:
     enabled: true
   kafka:
