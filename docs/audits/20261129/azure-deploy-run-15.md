@@ -52,4 +52,6 @@ Reported by the owner from inside the `vidacruz` cluster after run #16 completed
 
 Reviewer keys: each service Secret reportedly contains `TRIAGE_REVIEWER_API_KEY` / `ASSISTANT_REVIEWER_API_KEY`. Only the key names were checked; values were neither read nor recorded.
 
-Not yet evidenced: the cause of the `triage-service` restart, public-route checks from outside the cluster with the correct key, a shared trace, and an R-06 functional rerun. This report does not close any gate or authorize promotion.
+The owner subsequently diagnosed the restart from `describe`, container state and the previous container log: `flywayInitializer` could not obtain a connection because `max_connections = 50` was exhausted by the pods' pools. A read-only cross-check and the deployed pool-cap fix are recorded in [the pod-restart record](triage-pod-restart-readonly-describe.md). The reported pod was replaced by run #17 at `01b8cbc`, where both `triage-service` pods show `Restart Count: 0`.
+
+Still not evidenced: measured `pg_stat_activity` usage, a soak window without recurrence, public-route checks from outside the cluster with the correct key, a shared trace, and an R-06 functional rerun. This report does not close any gate or authorize promotion.
