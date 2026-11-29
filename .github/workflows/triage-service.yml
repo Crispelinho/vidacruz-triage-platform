@@ -70,7 +70,7 @@ jobs:
           retention-days: 7
 
       - name: Build the image
-        run: docker build --file triage-service/deployment/Dockerfile --tag triage-service:${{ github.sha }} triage-service/triage-service
+        run: docker build --file triage-service/triage-service/Dockerfile --tag triage-service:${{ github.sha }} triage-service/triage-service
 
       # M-4: SCA on the image that is deployed. Trivy scans the OS packages and the Java libraries inside the Spring
       # Boot jar. HIGH and CRITICAL findings with a fixed version fail the job. The two Spring Framework entries in

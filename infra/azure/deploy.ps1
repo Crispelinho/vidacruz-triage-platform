@@ -79,7 +79,7 @@ if (-not $SkipBuild) {
         $image = "$registry/${service}:$ImageTag"
         $serviceRoot = Join-Path $repositoryRoot $service
         $context = Join-Path $serviceRoot $service
-        $dockerfile = Join-Path $serviceRoot 'deployment/Dockerfile'
+        $dockerfile = Join-Path $context "Dockerfile"
         Invoke-Native docker build --file $dockerfile --tag $image $context
         Invoke-Native docker push $image
     }
