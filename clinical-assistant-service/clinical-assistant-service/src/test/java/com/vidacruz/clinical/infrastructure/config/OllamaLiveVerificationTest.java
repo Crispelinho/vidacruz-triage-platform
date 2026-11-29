@@ -48,6 +48,9 @@ class OllamaLiveVerificationTest {
 
 	private static final int RUNS = 5;
 
+	/** The probe can be pointed at the production timeout; the default keeps the original 300 s diagnostic probe. */
+	private static final String TIMEOUT = System.getenv().getOrDefault("OLLAMA_LIVE_TIMEOUT", "300s");
+
 	private static final List<EvidenceFragment> EVIDENCE = List.of(EvidenceFragment.create(UUID.randomUUID(), 0,
 			"PROTO-001", "Medidas iniciales", "Aplicar presión directa.", new float[] { 1f }));
 
@@ -60,14 +63,15 @@ class OllamaLiveVerificationTest {
 				.withBean(MeterRegistry.class, SimpleMeterRegistry::new)
 				.withPropertyValues("spring.ai.ollama.base-url=" + BASE_URL,
 						"spring.ai.ollama.chat.options.model=" + MODEL, "spring.ai.model.embedding=none",
-						"rag.llm.chain=ollama", "rag.llm.timeout=300s");
+						"rag.llm.chain=ollama", "rag.llm.timeout=" + TIMEOUT);
 
 		ObjectNode evidence = MAPPER.createObjectNode();
 		evidence.put("generatedAt", Instant.now().toString());
 		evidence.put("provider", "ollama");
 		evidence.put("endpoint", BASE_URL + "/api/chat");
 		evidence.put("configuredModel", MODEL);
-		evidence.put("routerTimeout", "300s (overridden for live probe; production default 15s)");
+		evidence.put("routerTimeout", "15s".equals(TIMEOUT) ? "15s (production default)"
+				: TIMEOUT + " (probe override; production default 15s)");
 		evidence.put("runs", RUNS);
 
 		runner.run(context -> {
