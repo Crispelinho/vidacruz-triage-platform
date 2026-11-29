@@ -4,7 +4,7 @@ Este documento deja constancia de **cómo se subió la plataforma a AKS**, qué 
 
 > **Alcance:** el despliegue y las pruebas corresponden a la ejecución validada en AKS. Los IDs de run y las referencias a hallazgos registran esa ejecución; los SHA se sustituyen por etiquetas descriptivas porque pertenecen al historial de origen y no están presentes en este repositorio.
 >
-> **Adaptación de esta rama:** los manifiestos y la IaC entregados conservan la topología validada, pero usan el layout de módulos actual (`*/deployment/Dockerfile` apunta a `*/<servicio>/`), las sondas `/actuator/health/...` y las keys `GEMINI_API_KEY` / `OPENCODE_API_KEY`. El registro histórico siguiente describe la ejecución original, que usaba `/health/...` y una key de Anthropic.
+> **Adaptación de esta rama:** los manifiestos y la IaC entregados conservan la topología validada, pero usan el layout de módulos actual (el Dockerfile único de cada servicio está en `*/<servicio>/Dockerfile`), las sondas `/actuator/health/...` y las keys `GEMINI_API_KEY` / `OPENCODE_API_KEY`. El registro histórico siguiente describe la ejecución original, que usaba `/health/...` y una key de Anthropic.
 
 > **Estado actual del entorno (verificado el 2026-11-27):** el entorno de Azure **ya no está activo**. El resource group `vidacruz-rg` no existe en la suscripción (`az group list` solo devuelve `NetworkWatcherRG`) y el host público no resuelve por DNS (`curl: (6) Could not resolve host`). No hay URL viva que probar. Este documento conserva la evidencia de la ejecución validada el 26 de noviembre (secciones 2.2 y 2.3). La sección 1.7 explica cómo reproducir el despliegue con `infra/azure/provision.ps1` y `deploy.yml`; al reprovisionar, Azure asigna un sufijo DNS nuevo, así que la URL cambia.
 

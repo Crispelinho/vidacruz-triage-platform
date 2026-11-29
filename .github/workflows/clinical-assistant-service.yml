@@ -51,7 +51,7 @@ jobs:
           retention-days: 7
 
       - name: Build the image
-        run: docker build --file clinical-assistant-service/deployment/Dockerfile --tag clinical-assistant-service:${{ github.sha }} clinical-assistant-service/clinical-assistant-service
+        run: docker build --file clinical-assistant-service/clinical-assistant-service/Dockerfile --tag clinical-assistant-service:${{ github.sha }} clinical-assistant-service/clinical-assistant-service
 
       # M-4: SCA on the image that is deployed. Trivy scans the OS packages and the Java libraries inside the Spring
       # Boot jar. HIGH and CRITICAL findings with a fixed version fail the job. The two Spring Framework entries in
