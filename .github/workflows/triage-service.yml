@@ -3,6 +3,8 @@
 name: triage-service
 
 on:
+  # Manual dispatch lets an arbitrary merged commit get a green CI run without a new push.
+  workflow_dispatch:
   push:
     branches: [main, develop]
     paths:
