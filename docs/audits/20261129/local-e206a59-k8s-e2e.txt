@@ -1,0 +1,35 @@
+=== Local Kubernetes verification 2026-11-29T09:04:06.1465959-05:00 ===
+TOTAL=33 PASS=33 FAIL=0
+PASS Health triage :: status=200
+PASS Health assistant :: status=200
+PASS Jaeger UI :: status=200
+PASS RF-01 E1 :: status=201 level=CRITICO expected=CRITICO
+PASS RF-01 E2 :: status=201 level=URGENTE expected=URGENTE
+PASS RF-01 E3 :: status=201 level=URGENTE_2 expected=URGENTE_2
+PASS RF-01 E4 :: status=201 level=NO_URGENTE expected=NO_URGENTE
+PASS RF-01 E5 :: status=201 level=NO_URGENTE_2 expected=NO_URGENTE_2
+PASS RF-01 E6 :: status=201 level=CRITICO expected=CRITICO
+PASS RF-02 GET registered :: status=200 state=REGISTRADO
+PASS RF-02 PATCH EN_CONSULTA :: status=200 state=EN_CONSULTA
+PASS RF-02 PATCH ALTA :: status=200 state=ALTA
+PASS RF-02 invalid transition :: status=409 code=INVALID_TRANSITION
+PASS RF-02 unknown id :: status=404 code=PATIENT_NOT_FOUND
+PASS RF-16 POST with traceparent :: status=201 trace=14237e7c3a4c4a3f9068a909e489a261
+PASS RF-04 urgency projection :: status=200 totalActivos=27 CRITICO=12
+PASS RF-03 SLA escalation :: level=CRITICO state=PENDIENTE
+PASS RF-06 invalid acknowledgement :: status=400 code=TRG-004
+PASS RF-06 acknowledgement :: status=200 state=RECONOCIDA
+PASS RF-06 duplicate acknowledgement :: status=409 code=TRG-009
+PASS RF-06 SSE snapshot/heartbeat :: heartbeat=True bytes=10075
+PASS RF-06 SSE live change :: present=True
+PASS RF-06 alert resolved :: alert_in_sse=True
+PASS RF-05 valid report :: status=200
+PASS RF-05 invalid parameters :: status=400 code=VALIDATION_ERROR field=desde
+PASS RF-04 degraded consultation :: status=503
+PASS Auth without key :: status=401
+PASS Auth invalid key :: status=401
+PASS NFR-07 triage metrics :: classified=True escalated=True ack=True
+PASS NFR-07 assistant metrics :: series=True
+PASS Outbox with traceparent :: rows=1 trace=14237e7c3a4c4a3f9068a909e489a261
+PASS Kafka header traceparent :: trace=14237e7c3a4c4a3f9068a909e489a261 present=True
+PASS NFR-16 shared trace :: status=200 triage=True assistant=True bytes=11266

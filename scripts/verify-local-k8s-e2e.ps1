@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$TriageBaseUrl = 'http://127.0.0.1:18086',
     [string]$AssistantBaseUrl = 'http://127.0.0.1:18085',
     [string]$JaegerBaseUrl = 'http://127.0.0.1:18087',
@@ -44,8 +44,10 @@ function Invoke-Api {
         UseBasicParsing = $true
     }
     if ($null -ne $Body) {
-        $params['Body'] = ($Body | ConvertTo-Json -Depth 12 -Compress)
-        $params['ContentType'] = 'application/json'
+        # PowerShell 5.1 reads a BOM-less UTF-8 script as ANSI and encodes a string body with that code page.
+        # Send explicit UTF-8 bytes so non-ASCII fixtures (the accented E5 complaint) stay valid JSON.
+        $params['Body'] = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth 12 -Compress))
+        $params['ContentType'] = 'application/json; charset=utf-8'
     }
 
     try {
