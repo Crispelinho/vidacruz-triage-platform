@@ -37,10 +37,10 @@ Start here. This index lists the **canonical** record for each decision, where i
 
 ## Open gates for the Proposed records with pending acceptance
 
-Evidence checked on 2026-11-28 (not a status change; see the acta for the full list):
+Evidence checked on 2026-11-29 (not a status change; see the 2026-11-29 correction in the acta for the full list):
 
-- **ADR-05:** measured cost (not measured; the ~140–150 USD/month figure is an estimate); live Ollama and OpenCode chat gates (only the Gemini five-run gate passed; OpenRouter runs failed with rate limits); runtime confirmation of the static Ollama keys; full runtime spike (only the offline `RuntimeConfigSpikeTest` exists); ADR-11 repo/image/history scan.
-- **ADR-11:** secret hygiene is PARTIAL. Rotation is recorded by owner attestation plus GitHub update metadata in [`secret-hygiene-rotation.md`](../audits/20261128/secret-hygiene-rotation.md), but the repo-history and image scans were not run (`trivy` not installed); ADR-05 target evidence stays open until the cost measurement and the ADR-05 functional gates close.
+- **ADR-05:** live OpenCode coverage, the full runtime spike and the ADR-11 `environment: azure` protection gate. Billing verification is deferred to issue [#241](https://github.com/Crispelinho/vidacruz-triage-platform/issues/241); the price-based estimate is USD 0.00 for the executed free-tier/local models. The configured Ollama model has 5/5 evidence at the production 15 s timeout, the Gemini five-run gate passed on the merged path, and repo/history/image credential detection is complete.
+- **ADR-11:** secret hygiene is PARTIAL only because of the `environment: azure` protection gap. Rotation is recorded by owner attestation plus GitHub update metadata in [`secret-hygiene-rotation.md`](../audits/20261128/secret-hygiene-rotation.md); credential detection by gitleaks/trivy is recorded in [`secret-scanner-gitleaks-trivy.md`](../audits/20261128/secret-scanner-gitleaks-trivy.md). Azure infrastructure spend is measured at USD 4.0013 (PR #235) and LLM inference cost is estimated at USD 0.00 (PR #242), but the full Azure redeploy and shared trace await a new owner decision because the resource group was deleted for zero cost.
 
 ## Superseded records (do not implement)
 
