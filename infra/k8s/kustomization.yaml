@@ -19,7 +19,9 @@ patches:
   - path: kafka-topic-wait-patch.yaml
     target:
       kind: Deployment
-      labelSelector: app.kubernetes.io/part-of=vidacruz
+      # Only the two microservices consume triaje.eventos. Jaeger also carries part-of=vidacruz, and its pod
+      # violated the namespace's restricted PodSecurity profile through this init container.
+      name: ^(triage-service|clinical-assistant-service)$
 images:
   - name: vidacruz/triage-service
     newName: __REGISTRY__/triage-service
