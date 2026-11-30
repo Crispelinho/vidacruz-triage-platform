@@ -1,0 +1,7 @@
+﻿=== Azure keyed-route verification, develop 8dd0bab ===
+Status codes and route names only; no headers, keys, bodies or patient data are recorded.
+PASS :: GET /triage/alertas :: status=200 expected=200
+PASS :: GET /triage/reportes/operacion :: status=200 expected=200
+PASS :: GET /triage/pacientes/{id} :: status=200 expected=200
+PASS :: GET /asistente/estado-urgencias :: status=200 expected=200
+TOTAL=4 PASS=4 FAIL=0

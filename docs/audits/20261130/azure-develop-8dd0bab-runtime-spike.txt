@@ -1,0 +1,10 @@
+﻿=== Azure runtime spike, develop 8dd0bab ===
+target=https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com/ops/triage/health/readiness
+shape=12 rounds x 12 concurrent GETs
+requests=144
+status_counts=200:144
+round_wall_ms min=106 max=790 avg=260.9
+connections_before sessions=31 backends=21
+connections_after sessions=33 backends=23
+Status codes and counts only; no headers, keys, bodies or patient data are recorded.
+No Kubernetes object was created, changed or deleted.
