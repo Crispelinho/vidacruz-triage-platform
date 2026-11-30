@@ -33,7 +33,15 @@ Ollama detail (`ollama-live-five-run-15s-qwen25-05b-results.json`):
 - Server log: the model had been unloaded before the run, so the first requests waited for a cold llama-server load. Server-side durations were 45.6 s, 35.8 s, 21.1 s, 15 s, 6.2 s and 13.1 s. The client gave up at 15 s, but Ollama kept processing the abandoned requests, so the queue delayed the following runs.
 - Earlier record `docs/audits/20261129/ollama-smaller-model-15s.md` reports 5/5 at 15 s. That run was on a warm model. This run reproduces the cold-start risk that the 5-run gate is supposed to catch.
 
-Decision for the developer: this attempt does not pass the gate. Options: (a) keep the model warm before the gate (`keep_alive`, or a warm-up that does not count against the 15 s budget) and repeat the five runs as a new, documented attempt; (b) accept the cold-start risk and record it as a known limit; (c) raise the timeout, which changes the ADR-09 value and needs a decision. This session did not repeat the run until it passed.
+**Attempt 1 (cold model): FAIL, 2/5.** Raw file `ollama-live-five-run-15s-qwen25-05b-results.json`.
+
+**Attempt 2 (warm model, documented as a new attempt): FAIL, 4/5.** Before the run the model was preloaded with `POST /api/generate` and `keep_alive: 30m`, and `ollama ps` showed it resident (100% CPU, 486 MB). The same test, same 15 s timeout and same 5/5 rule were used. Raw file `ollama-live-five-run-15s-qwen25-05b-warm-attempt2-results.json`.
+
+- Warm-up: passed (server 1.67 s, client-side it was not counted).
+- Run 1: failed at 15,030 ms (`LLMUnavailableException`). The server log shows the same request taking 15.03 s, just over the budget.
+- Runs 2 to 5: passed at 10,804, 4,374, 4,316 and 3,927 ms.
+
+Warming the model removed the 45 s cold-load tail, but the first measured call still lands on the 15 s boundary. The gate is therefore still not passed. Options for the developer: (a) accept the 15 s budget as a known limit and record the rate of timeouts; (b) raise the timeout, which changes the ADR-09 value and needs a decision; (c) stop here and do not repeat the run until a fixed change exists. This session has not repeated the run again.
 
 ## Gate 6: full runtime spike
 
