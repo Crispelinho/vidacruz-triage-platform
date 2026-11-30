@@ -166,8 +166,22 @@ class PgvectorRetrievalLoadTest {
 		assertThat(measureCorpus("synthetic 1000", 1_000).p95Ms()).isLessThan(P95_TARGET_MS);
 	}
 
+	/**
+	 * With inline vectors (V7) the planner prefers a sequential scan on small corpora and switches to the HNSW index
+	 * once the scan estimate exceeds the index estimate. The sizes just below that crossover are the slowest
+	 * sequential scans the planner still picks, so each is measured on its own.
+	 */
 	@Test
 	@Order(3)
+	void corporaNearThePlannerCrossoverMeetTheP95Target() {
+		for (int rows : new int[] { 1_500, 1_800, 2_000 }) {
+			assertThat(measureCorpus("synthetic " + rows, rows).p95Ms()).as("p95 at %d rows", rows)
+				.isLessThan(P95_TARGET_MS);
+		}
+	}
+
+	@Test
+	@Order(4)
 	void tenThousandFragmentCorpusMeetsTheP95Target() {
 		Stats stats = measureCorpus("synthetic 10000", 10_000);
 		// Not asserted: shows how queueing on the 4-thread scheduler grows the end-to-end latency.
@@ -205,7 +219,7 @@ class PgvectorRetrievalLoadTest {
 	 * {@code queuedTaskCap} is per backing thread, so the measured capacity is reported rather than assumed.
 	 */
 	@Test
-	@Order(4)
+	@Order(5)
 	void overloadPastTheSchedulerCapacityFailsFast() throws InterruptedException {
 		CountDownLatch started = new CountDownLatch(THREAD_CAP);
 		CountDownLatch release = new CountDownLatch(1);
@@ -275,6 +289,8 @@ class PgvectorRetrievalLoadTest {
 	 */
 	private static void loadSyntheticCorpus(int count) {
 		jdbc.update("DELETE FROM evidence_fragments WHERE document_id = ?", SYNTHETIC_DOCUMENT);
+		// Dead tuples of the previous size would inflate relpages and with it the planner's sequential-scan estimate.
+		jdbc.execute("VACUUM FULL evidence_fragments");
 		if (count == 0) {
 			jdbc.execute("ANALYZE evidence_fragments");
 			return;
@@ -304,6 +320,8 @@ class PgvectorRetrievalLoadTest {
 				+ "|| ' heap=' || pg_size_pretty(pg_relation_size(c.oid)) "
 				+ "|| ' toast=' || pg_size_pretty(pg_relation_size(c.reltoastrelid)) "
 				+ "|| ' hnsw=' || pg_size_pretty(pg_relation_size('idx_evidence_fragments_embedding')) "
+				+ "|| ' embeddingStorage=' || (SELECT CAST(a.attstorage AS text) FROM pg_attribute a "
+				+ "WHERE a.attrelid = c.oid AND a.attname = 'embedding') "
 				+ "FROM pg_class c WHERE c.relname = 'evidence_fragments'", String.class));
 	}
 
