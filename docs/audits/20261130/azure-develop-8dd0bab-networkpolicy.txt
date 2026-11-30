@@ -1,0 +1,8 @@
+"Id","From","Target","Expect","Result","Raw","Pass"
+"A1","clinical-assistant-service-57ddbd9745-cbvz7","redis:6379","allowed","allowed","0","True"
+"A2","triage-service-b4b45fb77-8vkt8","kafka:9092","allowed","allowed","1","True"
+"D1","triage-service-b4b45fb77-8vkt8","redis:6379","blocked","blocked","0","True"
+"D2","redis-0","triage-service:8081","blocked","blocked","0","True"
+"D3","clinical-assistant-service-57ddbd9745-cbvz7","triage-service:8081","blocked","blocked","124","True"
+"D4","kafka-0","redis:6379","blocked","blocked","0","True"
+"A3","redis-0","DNS triage-service.vidacruz.svc.cluster.local","allowed","resolved=2","2","True"
