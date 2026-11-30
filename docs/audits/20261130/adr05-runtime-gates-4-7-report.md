@@ -72,3 +72,11 @@ Warming the model removed the 45 s cold-load tail, but the first measured call s
 
 - `docs/audits/20261130/ollama-live-five-run-15s-qwen25-05b-results.json`: raw result of the Ollama five-run attempt (counts and timings only).
 - `docs/audits/20261130/adr05-runtime-gates-4-7-report.md`: this report.
+
+## Gate 5 Ollama, attempt 3 (warm model, repeated on request): FAIL, 0/5
+
+- Model preloaded with `keep_alive: 30m`; `ollama ps` showed it resident (486 MB, 100% CPU) before the run. The preload itself took 80 s, which means the model had been unloaded again before it.
+- Same test, same 15 s production timeout, same 5/5 rule. Warm-up failed and runs 1 to 5 all failed at 15.0 to 15.0 s (`LLMUnavailableException`). Raw file: `ollama-live-five-run-15s-qwen25-05b-warm-attempt3-results.json`.
+- Server log: every request completed with 200 after the client had already cancelled it, at 11.6 s, 15.0 s, 18.0 s, 16.2 s, 18.8 s and 16.3 s. In attempt 2 the same warm requests took 4 to 10 s. The host was under load from other containers (Kubernetes pods running on the same Docker Desktop VM), which is the most likely cause, but this session did not measure CPU contention to prove it.
+- The abandoned requests keep generating on the server after the client cancels, so later runs queue behind them. This is a design issue in the router timeout, not only a hardware one.
+- Summary of Ollama five-run attempts on 2026-11-30: 2/5 (cold), 4/5 (warm), 0/5 (warm, host loaded). None passes the 5/5 rule. This is a finding for the developer: the 15 s production budget is not met reliably on this hardware.
