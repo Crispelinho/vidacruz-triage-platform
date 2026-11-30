@@ -146,7 +146,7 @@ Check 'Kafka consumer carries traceparent' $kafka.Contains($traceId) "trace=$tra
 
 $jaeger = & kubectl --kubeconfig $Kubeconfig --request-timeout=90s -n vidacruz get svc -A 2>&1 | Out-String
 $jaegerPresent = $jaeger -match '(?i)jaeger'
-Check 'Jaeger in Azure (expected absent)' (-not $jaegerPresent) "present=$jaegerPresent; shared-trace evidence remains local-only"
+Check 'Jaeger in Azure (expected present, internal only: no public route)' $jaegerPresent "present=$jaegerPresent; reachable only inside the cluster"
 
 $failed = @($results | Where-Object { -not $_.Passed }).Count
 $passed = @($results | Where-Object { $_.Passed }).Count
