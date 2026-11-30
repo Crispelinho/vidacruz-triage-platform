@@ -81,7 +81,7 @@
 | Reviewer keys por nombre | PASS | Ambas `configured=true` |
 | Reviewer keys ruta funcional | PASS | 200 en rutas de negocio, 403 en `/ops/*/prometheus` (sin scope `METRICS`); owner 200 en Prometheus |
 | PostgreSQL `max_connections` | PASS (lectura) | `value=50`, `source=system-default` |
-| R-06 (`scripts/verify-azure-r6.ps1`) | **13/13** | Reporte local: `%TEMP%\azure-r6-01b8cbc.txt`. Incluye SLA, RF-06 SSE, chat 5/5 y propagación de `traceparent` en el consumidor Kafka. El ítem «Jaeger in Azure» verifica **presencia del workload**, no trazas de negocio. |
+| R-06 (`scripts/verify-azure-r6.ps1`) | **13/13** | Reporte local: `%TEMP%\azure-r6-01b8cbc.txt`. Incluye SLA, RF-06 SSE, chat 5/5 y propagación de `traceparent` en el consumidor Kafka. El ítem «Jaeger in Azure» del script versionado verifica **presencia del workload** (`scripts/verify-azure-r6.ps1:149` aún espera Jaeger ausente); la traza compartida se verificó por separado en `docs/audits/20261129/azure-stage5-current-verification.md:42-47`. |
 | Chat 7×5 (`scripts/verify-azure-chat-five-runs.ps1`) | **35/35** | Reporte local: `%TEMP%\azure-chat-01b8cbc.txt` |
 | Row-level DB (`scripts/verify-azure-db-rowlevel.ps1`) | PASS | Reporte local: `%TEMP%\azure-db-rowlevel-01b8cbc.txt`. `0` filas `requiere_revision`; traza R-06 presente en outbox; transiciones/alerta consistentes. |
 | Newman (colección sin secretos) | **70/70** | Reporte local: `%TEMP%\newman-01b8cbc-utf8-summary.txt`. `31/31 requests`, `70/70 assertions`, `0` fallos. |
@@ -93,7 +93,7 @@ Nota sobre Newman: las dos primeras corridas dieron `31/31 requests` y `69/70 as
 ## Otros hallazgos
 
 - **Cilium no presente en el clúster**: `az aks show -g vidacruz-rg -n vidacruz-aks` devuelve `networkDataplane=azure`, `networkPlugin=azure`, `networkPolicy=none`; no hay DaemonSet `cilium` en `kube-system` ni en otros namespaces. Por lo tanto, las 8 NetworkPolicies existen pero **no hay prueba de enforcement real**. El cambio de #227 no se aplicó al cluster existente (requiere ventana de mantenimiento/reimage).
-- **Jaeger desplegado pero sin trazas de negocio**: Service `ClusterIP` con puertos `16686/4317/4318` y pod en `Running`. `/api/v3/services` devuelve `clinical-assistant-service`, `triage-service` y `jaeger`; sin embargo, al consultar hasta 1000 trazas por servicio, **todas** corresponden a `http get /actuator/health/{*path}`, `security filterchain`, `authorize exchange`, `secured request` y los schedulers `outbox-backlog-metrics.refresh` / `sla-evaluation-scheduler.evaluate`. No aparecen spans de `POST /triage/pacientes` ni de `POST /asistente/consulta`, incluso después de generar requests frescas con `traceparent` explícito (`201` y `200` respectivamente). El `traceId` inyectado no aparece en Jaeger. Por lo tanto, la traza compartida R-06 **no está verificada en Azure**; solo lo está la propagación en Kafka/outbox. No se modificó la configuración OTLP: requiere análisis y autorización separados.
+- **Jaeger: traza compartida verificada después de la corrida inicial**: en la verificación original el Service era `ClusterIP` con puertos `16686/4317/4318` y las trazas consultadas correspondían a health checks y schedulers, sin spans de `POST /triage/pacientes` ni `POST /asistente/consulta`. Esa observación quedó **superada** por el rerun registrado en `docs/audits/20261129/azure-stage5-current-verification.md:42-47` (PR #257, mergeado en `develop` como `d54c852`): una traza R-06 con 14 spans y 2 servicios (`triage-service` con `triaje.eventos publish`, `clinical-assistant-service` con `triaje.eventos receive`). La UI sigue sin exponerse fuera del clúster y los tags no contienen credenciales ni datos de pacientes (`docs/audits/20261129/azure-stage5-current-verification.md:49-51`). No se modificó la configuración OTLP.
 - `GET /triage/pacientes` devolvió `405` con key owner; no es un endpoint de listado, así que no sirve para confirmar si el paciente sintético existe.
 
 ## Trazabilidad CI/SHA
@@ -101,14 +101,14 @@ Nota sobre Newman: las dos primeras corridas dieron `31/31 requests` y `69/70 as
 - Run vigente con CI de deploy verde para `01b8cbc`: [46324034190](https://github.com/Crispelinho/vidacruz-triage-platform/actions/runs/46324034190).
 - Run previo verde para `464c2e31`: [46320980622](https://github.com/Crispelinho/vidacruz-triage-platform/actions/runs/46320980622), reemplazado.
 - Gates ejecutados sobre `01b8cbc`: security stack 25/25, R-06 13/13, Chat 7×5 35/35, row-level DB PASS y Newman 70/70.
-- La cobertura de trazas compartidas en Jaeger **no** está incluida: los spans de negocio no aparecen en el storage de Azure.
+- La cobertura de trazas compartidas en Jaeger quedó registrada en `docs/audits/20261129/azure-stage5-current-verification.md:42-47` (PR #257, mergeado en `develop` como `d54c852`). No está incluida en los reportes crudos locales de esta acta.
 
 ## Límites / pendientes
 
 - [x] Re-seed del paciente sintético y rerun del security stack: **25/25** sobre `01b8cbc`. Fixture usado: `03a7ab53-80f3-490c-b4f8-228a6be097ae`.
 - [ ] Aplicar el cambio Cilium en ventana de mantenimiento y hacer smoke test allowed/denied antes de afirmar enforcement de NetworkPolicy.
 - [x] Rerun R-06 (13/13), Chat 7×5 (35/35) y row-level DB (PASS) sobre `01b8cbc`.
-- [ ] Investigar por qué los spans de negocio no llegan a Jaeger en Azure (health checks y schedulers sí). No cambiar OTLP sin autorización.
+- [x] Traza compartida R-06 verificada en Jaeger: 1 traza, 14 spans, 2 servicios (`docs/audits/20261129/azure-stage5-current-verification.md:42-47`). No fue necesario cambiar OTLP.
 - [x] Cerrar Newman 70/70 con la colección UTF-8 original del repo.
 - [x] Probar ruta funcional con reviewer keys sin exponer valores: 200 en negocio, 403 en Prometheus.
 - [ ] Budget alerts 50%/80% y rotación/higiene real de secretos: verificar estado actual.
@@ -118,5 +118,5 @@ Nota sobre Newman: las dos primeras corridas dieron `31/31 requests` y `69/70 as
 ## Decisión / siguiente paso
 
 - Esta acta se presenta como PR de documentación sobre `develop`, con issue [#258](https://github.com/Crispelinho/vidacruz-triage-platform/issues/258) (`status:approved`, `type:docs`).
-- Todos los gates ejecutables sobre `01b8cbc` pasaron: security stack 25/25, R-06 13/13, Chat 35/35, row-level DB PASS, Newman 70/70 y reviewer keys funcionales. Siguen abiertos Cilium/enforcement y las trazas de negocio en Jaeger.
+- Todos los gates ejecutables sobre `01b8cbc` pasaron: security stack 25/25, R-06 13/13, Chat 35/35, row-level DB PASS, Newman 70/70 y reviewer keys funcionales. La traza compartida en Jaeger quedó verificada en `docs/audits/20261129/azure-stage5-current-verification.md:42-47`; sigue abierto Cilium/enforcement.
 - No promover a `release/vX.Y.Z` ni a `main` mientras queden gates críticos abiertos.
