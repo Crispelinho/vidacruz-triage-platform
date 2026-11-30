@@ -16,7 +16,7 @@ import urllib.request
 import promtool
 
 COMPOSE = (promtool.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-OVERLAY = (promtool.ROOT / "k8s/local/local-jaeger.yaml").read_text(encoding="utf-8")
+OVERLAY = (promtool.ROOT / "infra/k8s/jaeger.yaml").read_text(encoding="utf-8")
 IMAGE = re.compile(r"image:\s*(jaegertracing/jaeger:\S+)")
 
 
