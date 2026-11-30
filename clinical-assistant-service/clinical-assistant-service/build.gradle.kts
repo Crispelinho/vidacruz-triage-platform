@@ -81,8 +81,20 @@ dependencyManagement {
 	}
 }
 
+// ADR-04 load evidence (@Tag("load")) is excluded from `test`/`build` and runs only with `./gradlew loadTest`.
+tasks.register<Test>("loadTest") {
+	description = "Runs the @Tag(\"load\") pgvector retrieval load tests (ADR-04). Needs Docker."
+	group = "verification"
+	testClassesDirs = sourceSets["test"].output.classesDirs
+	classpath = sourceSets["test"].runtimeClasspath
+	outputs.upToDateWhen { false }
+}
+
 tasks.withType<Test> {
-	useJUnitPlatform()
+	val loadOnly = name == "loadTest"
+	useJUnitPlatform {
+		if (loadOnly) includeTags("load") else excludeTags("load")
+	}
 	// BlockHound instruments JDK classes by adding methods (JDK 13+).
 	jvmArgs("-XX:+AllowRedefinitionToAddDeleteMethods")
 	// Keep CI's Linux entropy source non-blocking (/dev/urandom); Windows uses its native provider.
