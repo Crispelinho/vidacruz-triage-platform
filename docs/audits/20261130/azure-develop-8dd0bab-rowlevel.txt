@@ -1,0 +1,30 @@
+﻿=== Azure PostgreSQL row-level verification via JDBC 2026-11-30T08:50:21.5824500-05:00 ===
+pod=triage-service-b4b45fb77-8vkt8 namespace=vidacruz; existing pod reused, no Kubernetes object created or deleted.
+Credentials are read from the pod environment via secretKeyRef and are never printed.
+Only SELECT statements are issued; no patient names or complaints are read.
+=== CONNECTIVITY ===
+db=triage|port=5432
+=== PATIENT TOTALS ===
+patients=24
+nivel=CRITICO|estado=EN_CONSULTA|n=9
+nivel=CRITICO|estado=REGISTRADO|n=3
+nivel=NO_URGENTE|estado=ALTA|n=3
+nivel=NO_URGENTE_2|estado=ALTA|n=3
+nivel=URGENTE|estado=REGISTRADO|n=3
+nivel=URGENTE_2|estado=REGISTRADO|n=3
+=== AZURE VERIFICATION PATIENT ===
+id=c7f0bdf2-07de-46e0-b38d-f79801d1f2f1|nivel=CRITICO|sla_minutos=5|estado=EN_CONSULTA|escalado=t|fecha_registro=2026-11-30 13:41:18.865522+00
+=== OUTBOX ROWS FOR THAT PATIENT ===
+event_type=paciente_registrado|schema_version=1|published=t|intentos=0|requiere_revision=f
+event_type=paciente_escalado|schema_version=1|published=t|intentos=0|requiere_revision=f
+event_type=paciente_en_consulta|schema_version=1|published=t|intentos=0|requiere_revision=f
+=== TRACE ID MATCHES IN OUTBOX ===
+rows_with_trace=6
+=== AUDIT TRANSITIONS ===
+estado_anterior=null|estado_nuevo=REGISTRADO|tipo_evento=REGISTRO|creado_en=2026-11-30 13:41:18.865522+00
+estado_anterior=REGISTRADO|estado_nuevo=REGISTRADO|tipo_evento=ESCALAMIENTO|creado_en=2026-11-30 13:46:23.186172+00
+estado_anterior=REGISTRADO|estado_nuevo=EN_CONSULTA|tipo_evento=ENTRADA_CONSULTA|creado_en=2026-11-30 13:46:32.659569+00
+=== MEDICAL ALERT ===
+id=b6c54470-7444-43b6-a52e-78c8cdd92414|nivel=CRITICO|estado=RESUELTA|minutos_espera=5.07|acknowledged=t|resolved=t
+=== FAILED OUTBOX ROWS ===
+needing_review=0

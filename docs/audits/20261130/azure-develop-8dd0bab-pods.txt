@@ -1,0 +1,19 @@
+﻿=== AKS rollout state for develop 8dd0bab, read-only ===
+NAME                                          READY   RESTARTS   IMAGE                                                                                           PHASE
+clinical-assistant-service-57ddbd9745-cbvz7   true    0          vidacruzl7rsr6.azurecr.io/clinical-assistant-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45   Running
+clinical-assistant-service-57ddbd9745-qr68q   true    0          vidacruzl7rsr6.azurecr.io/clinical-assistant-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45   Running
+jaeger-d7c9c5f5b-nwrzz                        true    0          jaegertracing/jaeger:2.20.0                                                                     Running
+kafka-0                                       true    0          apache/kafka:3.9.1                                                                              Running
+kafka-topic-init-wrm4w                        false   0          apache/kafka:3.9.1                                                                              Succeeded
+redis-0                                       true    0          redis:7.4.12-alpine                                                                             Running
+triage-service-b4b45fb77-8vkt8                true    0          vidacruzl7rsr6.azurecr.io/triage-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45               Running
+triage-service-b4b45fb77-czb7g                true    0          vidacruzl7rsr6.azurecr.io/triage-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45               Running
+=== Events ===
+warning_error_events=7
+event_reasons=Unhealthy only (transient startup/readiness probe failures during the rollout, about 21 minutes before this check)
+event_note=no FailedScheduling, BackOff, FailedMount or Failed events in the current window
+=== Application log error scan, tail=250 ===
+clinical-assistant-service-57ddbd9745-cbvz7 :: none
+clinical-assistant-service-57ddbd9745-qr68q :: none
+triage-service-b4b45fb77-8vkt8 :: none
+triage-service-b4b45fb77-czb7g :: none
