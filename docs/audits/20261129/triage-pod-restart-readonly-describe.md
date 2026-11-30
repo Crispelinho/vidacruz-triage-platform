@@ -36,8 +36,8 @@ Deploy run [#17](https://github.com/Crispelinho/vidacruz-triage-platform/actions
 
 ## Still open
 
-- `pg_stat_activity` was not queried and per-replica connection counts were not measured; the sizing is reasoned from the configured caps, not from measured peak usage.
-- The `triage-service` restart cause is corroborated by the owner's log/describe and the fix commit's message, but no new Flyway failure has been observed since run #17; stability still needs a soak window.
+- `pg_stat_activity` was queried after this record: 31 of 50 slots were in use (23 application connections plus 8 background workers) in [the follow-up verification](azure-followup-readonly-verification.md). Peak usage during a rolling update is still unmeasured.
+- The `triage-service` restart cause is corroborated by the owner's log/describe and the fix commit's message; no new Flyway failure or restart was observed in the ~34-minute baseline recorded in that follow-up, but a longer soak is still needed.
 - The `FailedScheduling`/insufficient-memory events during rolling updates are recorded but not diagnosed.
 - Public-route checks from outside the cluster, a shared trace, the R-06 rerun, the full runtime spike, live OpenCode coverage and the `environment: azure` protection gap remain open.
 - Nothing here closes a gate or authorizes promotion; ADR-05 and ADR-11 remain `Proposed` and `main` is untouched.
