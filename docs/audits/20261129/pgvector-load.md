@@ -4,23 +4,29 @@
 >
 > Raw output:
 > - Before V7: [`pgvector-load-raw-before-v7.txt`](pgvector-load-raw-before-v7.txt)
-> - Current schema and metrics: [`pgvector-load-raw.txt`](pgvector-load-raw.txt)
+> - V7 + F-3 metrics, cap 100 per thread (all tests passed): [`pgvector-load-raw-v7-cap100.txt`](pgvector-load-raw-v7-cap100.txt)
+> - Current (cap 25 per thread; fails at 1,500 rows, see F-1b): [`pgvector-load-raw.txt`](pgvector-load-raw.txt)
 
 ## Summary
 
-The first measurement (2026-11-29) failed the p95 gate at 10,000 fragments. The planner chose a sequential scan over out-of-line (TOAST) vectors instead of the HNSW index (finding F-1). Migration `V7__inline_embedding_storage.sql` stores the vectors inline, and after it every measured corpus size meets p95 < 200 ms. Saturation is now visible in metrics: a 503 `RETRIEVAL_SATURATED` response, scheduler gauges and rejection counters (F-3).
+- **F-1.** The first measurement (2026-11-29) failed the p95 gate at 10,000 fragments. The planner chose a sequential scan over out-of-line (TOAST) vectors instead of the HNSW index. Migration `V7__inline_embedding_storage.sql` stores the vectors inline, and the index is now used from about 1,800 rows.
+- **F-1b, open.** Below about 1,800 rows the planner uses a sequential scan, and there the p95 gate is **not reliably met**. At 1,503 rows, p95 measured 132.1, 177.0, 180.6 and **228.6 ms** in four runs.
+- **F-2.** `queued-task-cap` is now 25 per thread, approved by the owner: at most 104 tasks, down from 404.
+- **F-3.** Saturation now returns `503 RETRIEVAL_SATURATED` and shows in scheduler gauges and rejection counters.
 
-| ADR-04 load gate | Before V7 | Current (V7 + F-3) |
+| ADR-04 load gate | Before V7 | V7 + F-3 + cap 25 |
 |---|---|---|
-| p95 < 200 ms at 20 concurrent, seed corpus (3 rows) | 47.1 ms | 53.5 ms |
-| Same, 1,003 rows | 41.2 ms (index) | 125.9 ms (seq scan, see F-1b) |
-| Same, 1,503 rows | not measured | **177.0 ms** (seq scan, smallest margin) |
-| Same, 1,803 rows | not measured | 38.3 ms (index) |
-| Same, 2,003 rows | not measured | 34.0 ms (index) |
-| Same, 10,003 rows | **3,482.6 ms (seq scan), FAIL** | 40.4 ms (index) |
-| Saturation fails fast | Yes, with a raw `RejectedExecutionException` (generic 500), but only after **400** queued tasks (F-2) | Yes. HTTP **503 `RETRIEVAL_SATURATED`**; the 400-task depth is unchanged |
+| p95 < 200 ms at 20 concurrent, seed corpus (3 rows) | 47.1 ms | 33.5 ms |
+| Same, 1,003 rows | 41.2 ms (index) | 139.3 ms (seq scan) |
+| Same, 1,503 rows | not measured | **228.6 ms (seq scan), FAIL** (earlier runs: 132.1 / 177.0 / 180.6 ms) |
+| Same, 1,803 rows | not measured | 38.3 ms (index; cap-100 run, see note) |
+| Same, 2,003 rows | not measured | 34.0 ms (index; cap-100 run, see note) |
+| Same, 10,003 rows | **3,482.6 ms (seq scan), FAIL** | 48.6 ms (index) |
+| Saturation fails fast | Yes, with a raw `RejectedExecutionException` (generic 500), after **400** queued tasks | Yes: HTTP **503 `RETRIEVAL_SATURATED`** after **100** queued tasks, rejection in 0.04 ms (F-2) |
 | Saturation visible in metrics | **Not met** | **Met**: `pgvector.jdbc.scheduler.{queued,threads,rejected}` and `assistant.answers{outcome="retrieval_saturated"}` |
 | JDBC pool sized to the scheduler | Pool 5, 4 threads; peak 4 active, 0 waiting (F-4) | Unchanged |
+
+Note: in the cap-25 run the crossover test stopped at its first failing size (1,503 rows). The 1,803 and 2,003-row figures therefore come from the preceding cap-100 run. At 20 concurrent the cap does not change latency, because no retrieval is refused (`rejected=0` in every 20-concurrent run).
 
 ADR-04 status is unchanged (Proposed). Acceptance is a separate decision under D-ADR-FORMAL.
 
@@ -77,6 +83,20 @@ Each figure comes from one run on a shared workstation. Across four post-V7 runs
 
 ### Current schema (V7)
 
+Latest run, with cap 25 per thread. The crossover test stopped at 1,503 rows (F-1b), so 1,803 and 2,003 rows were not measured in this run:
+
+| Corpus | Plan | End-to-end p50 / p95 / p99 (ms) | JDBC service p50 / p95 / p99 (ms) | Rejected |
+|---|---|---|---|---|
+| Seed, 3 rows | Seq scan | 21.1 / **33.5** / 40.5 | 4.0 / 6.7 / 9.9 | 0 |
+| 1,003 rows | Seq scan | 79.0 / **139.3** / 163.8 | 16.0 / 28.1 / 35.4 | 0 |
+| 1,503 rows | Seq scan | 135.5 / **228.6** / 279.7 | 26.7 / 47.9 / 68.6 | 0 |
+| 10,003 rows | HNSW index | 35.5 / **48.6** / 54.8 | 6.7 / 10.5 / 15.5 | 0 |
+| 10,003 rows, `enable_seqscan=off` (diagnostic) | HNSW index | 33.8 / 51.6 / 60.2 | 6.5 / 11.0 / 15.1 | 0 |
+
+10,003-row concurrency sweep, cap 25 (not asserted): concurrency 4 gives p95 12.9 ms, 50 gives 120.5 ms, 75 gives 275.0 ms and 100 gives 162.6 ms, all with 0 rejected. In the first cap-25 run, one retrieval was rejected at concurrency 100 (see F-2).
+
+Previous full run (V7 + F-3, cap 100), in which every test passed:
+
 | Corpus | Plan | End-to-end p50 / p95 / p99 (ms) | JDBC service p50 / p95 / p99 (ms) | Throughput |
 |---|---|---|---|---|
 | Seed, 3 rows | Seq scan | 21.4 / **53.5** / 92.3 | 3.8 / 9.8 / 23.5 | 789/s |
@@ -89,7 +109,7 @@ Each figure comes from one run on a shared workstation. Across four post-V7 runs
 
 With 20 retrievals in flight and 4 threads, about 16 retrievals wait in the queue at any moment. End-to-end latency is therefore roughly 5 times the service time.
 
-Concurrency sweep at 10,003 rows on the current schema (not asserted):
+Concurrency sweep at 10,003 rows, cap 100 run (not asserted):
 
 | Concurrency | End-to-end p50 / p95 (ms) | JDBC service p50 (ms) |
 |---|---|---|
@@ -158,23 +178,45 @@ The planner switches from the sequential scan to the index between 1,500 and 1,8
 - With V7 the 10,000-row case already uses the index, and its select list is evaluated for 4 rows only.
 - Its benefit on the small-corpus scan was not measured here.
 
-It remains the first option if the 1,500-row margin needs to grow. Lowering `random_page_cost` for the retrieval role, so the index is chosen earlier, is the alternative. Neither was measured.
+It remains the first option to widen the 1,500-row margin. The alternative is to lower `random_page_cost` for the retrieval role, so the planner picks the index earlier. Neither was measured.
 
-## Finding F-2: saturation fails fast, but only after 400 queued tasks
+**Status: open.** In the latest run the gate failed at 1,503 rows: p95 228.6 ms, with JDBC service p95 47.9 ms and a single-query EXPLAIN of 15.5 ms. Across four runs at that size, p95 ranged from 132 to 229 ms. Workstation noise decides whether this size passes, so `./gradlew loadTest` is not reliably green today. This is not caused by the scheduler cap: there were no rejections at 20 concurrent. Closing it needs one of the two options above, measured. That is a separate change.
 
-The test occupies all 4 scheduler threads with blocked tasks, then submits 600 retrievals on the 10,003-row corpus.
+## Finding F-2: saturation fails fast; queue now bounded at 25 per thread
 
-| Measure | Before V7 | Current |
-|---|---|---|
-| Accepted (queued) | **400** | **400** |
-| Rejected | 200, from submission #401 | 200, from submission #401 |
-| Error surfaced by the adapter | raw `RejectedExecutionException` | `RetrievalCapacityExceededException` caused by `RejectedExecutionException: Task capacity of bounded elastic scheduler reached while scheduling 1 tasks (101/100)` |
-| Time to reject | p50 0.04 ms, max 25.1 ms (first call) | p50 0.10 ms, max 20.3 ms |
-| Wait of the 400 accepted after release | p50 15.7 s, max 30.5 s | p50 0.44 s, max 0.83 s |
+The test occupies all 4 scheduler threads with blocked tasks, then submits `4 × cap + 200` retrievals on the 10,003-row corpus.
 
-Reactor's `queuedTaskCap` is **per backing thread**. The `Schedulers.newBoundedElastic` Javadoc says so, and the measurement confirms it: `101/100` refers to one thread's queue. Production capacity is therefore 4 running plus 4 × 100 queued, **404 retrievals**, not 104.
+| Measure | Before V7 (cap 100) | V7 + F-3 (cap 100) | **Current (cap 25)** |
+|---|---|---|---|
+| Submitted | 600 | 600 | 300 |
+| Accepted (queued) | 400 | 400 | **100** |
+| Rejected | 200, from submission #401 | 200, from submission #401 | **200, from submission #101** |
+| Error surfaced by the adapter | raw `RejectedExecutionException` | `RetrievalCapacityExceededException` (`… (101/100)`) | `RetrievalCapacityExceededException` caused by `Task capacity of bounded elastic scheduler reached while scheduling 1 tasks (26/25)` |
+| Time to reject | p50 0.04 ms, max 25.1 ms | p50 0.10 ms, max 20.3 ms | **p50 0.04 ms, max 16.8 ms** (first call) |
+| Wait of the accepted tasks after release | p50 15.7 s, max 30.5 s | p50 0.44 s, max 0.83 s | **p50 128 ms, p95 200 ms, max 207 ms** |
+| Metrics while full | none | queued=400, threads=4, rejected=200 | **queued=100, threads=4, rejected=+200** |
 
-With V7 and the index in use, a full queue drains in under a second. If the query falls back to a slow plan, the same depth means tens of seconds of waiting. **`queued-task-cap` is deliberately unchanged:** lowering it changes overload behaviour in production, and that decision stays with the owner.
+Reactor's `queuedTaskCap` applies **per backing thread**. The `Schedulers.newBoundedElastic` Javadoc says so, and the measurement confirms it: `(26/25)` refers to one thread's queue.
+
+**Change (owner-approved 2026-11-30): `clinical.vector-store.scheduler.queued-task-cap: 25`** in `application.yaml`, and the `VectorStoreProperties` default set to match. Total capacity is 4 running + 4 × 25 queued = **104 tasks**, the depth ADR-04 originally intended. No k8s configmap, compose file or environment variable overrides the value. A full queue now drains in about 0.2 s.
+
+**Ingestion check (done before the change).**
+- `CorpusIngestionService` walks the chunks with `concatMap`, and each step is one `vectorStore.save`.
+- `documents.findById` and `saveIfAbsent` run before and after that loop, one at a time.
+- So one ingest request holds at most 1 scheduler task at a time, and `MAX_CHUNKS_PER_DOCUMENT = 64` bounds the total.
+- Ingestion is `corpus:admin`-scoped. The lower cap therefore does not constrain it.
+
+**Near the capacity, rejection depends on balancing.** Reactor assigns each task to the least busy thread on a best-effort basis, so one thread's queue can fill while another still has room.
+- In the first cap-25 run, the 100-concurrent sweep got 1 rejection, although 100 is below the 104-task capacity.
+- In the latest run, the same sweep had 0 rejections. So did the 75-concurrent sweep.
+- Plan for the effective capacity being somewhat below 104 under bursts.
+- The sweep now counts these rejections instead of aborting, and the 20-concurrent runs assert there are none.
+
+**Shared-scheduler gap (fixed).** `JdbcClinicalDocumentAdapter` uses the same `pgvector-jdbc` scheduler, but it called `subscribeOn` directly, so its rejections were neither counted nor mapped.
+- Both adapters now go through one helper, `BoundedJdbcCalls`, and every rejection increments `pgvector.jdbc.scheduler.rejected`.
+- `findTitles` is on the retrieval path: `RagRetrievalService` calls it after the vector search, behind `/clinical/corpus/retrieve`. Its rejection therefore becomes `RetrievalCapacityExceededException`, which is a 503.
+- `findById` and `saveIfAbsent` (ingestion) keep the raw exception.
+- Test: `JdbcClinicalDocumentAdapterSaturationTest`.
 
 ## Finding F-3: saturation visibility (fixed)
 
@@ -203,21 +245,34 @@ With V7 and the index in use, a full queue drains in under a second. If the quer
 
    - The gauges read Reactor's public `Scannable` view: `inners()` with `Attr.BUFFERED`, which is each thread's queue size. They are evaluated only on scrape, so the request path pays nothing.
    - The counter is incremented only on rejection.
-   - The queue-depth gauge covers the whole scheduler, including `JdbcClinicalDocumentAdapter`. The rejection counter covers the vector store adapter's calls.
+   - The queue-depth gauge and the rejection counter both cover the whole scheduler: the vector store adapter and `JdbcClinicalDocumentAdapter`, which share it through `BoundedJdbcCalls` (see F-2).
    - `reactor-core-micrometer` (`Micrometer.timedScheduler`) is BOM-managed (reactor-bom 2024.0.11, through Spring Boot). It was not used, to avoid a new dependency and a per-task wrapping cost.
 
-**Measured in the saturation scenario**, read while the queue was full:
+**Measured in the saturation scenario**, read while the queue was full.
+
+With cap 100:
 
 ```
 [pgvector-load] saturation metrics pgvector.jdbc.scheduler.queued=400 pgvector.jdbc.scheduler.threads=4 pgvector.jdbc.scheduler.rejected=200
 ```
 
-The test asserts that `queued` equals the 400 accepted tasks, `threads` equals 4, `rejected` equals the 200 rejections, and `queued` returns to 0 after the queue drains.
+With cap 25 (current):
+
+```
+[pgvector-load] saturation metrics pgvector.jdbc.scheduler.queued=100 pgvector.jdbc.scheduler.threads=4 pgvector.jdbc.scheduler.rejected(increment)=200
+```
+
+The test checks four things:
+- `queued` equals the number of accepted tasks.
+- `threads` equals 4.
+- The **increment** of `rejected` during the scenario equals the number of rejections. The counter is cumulative across the test class, so an earlier near-capacity sweep can add to it.
+- `queued` returns to 0 after the queue drains.
 
 **Default-suite tests:**
 - `RAGControllerTest.saturatedRetrievalIsA503WithItsOwnCodeCorrelationIdAndCounter`
 - `CorpusControllerTest.saturatedRetrievalIsA503WithTheRetrievalSaturatedCode`
 - `PgvectorVectorStoreTest.saturatedRetrievalIsReportedAndTranslatedToTheDomainException`
+- `JdbcClinicalDocumentAdapterSaturationTest`
 - `PgvectorSchedulerMetricsTest`
 - `MicrometerConsultationMetricsTest`, which now covers 5 outcomes
 
