@@ -93,6 +93,13 @@ SELECT id, nivel, estado, minutos_espera,
 FROM medical_alert WHERE patient_id = '$patientId';
 \echo === FAILED OUTBOX ROWS ===
 SELECT count(*) AS needing_review FROM outbox_evento WHERE requiere_revision;
+\echo === CONNECTIONS (counts only) ===
+SELECT count(*) AS total_sessions,
+       count(*) FILTER (WHERE backend_type = 'client backend') AS client_backends,
+       count(*) FILTER (WHERE usename = current_user) AS sessions_of_current_user
+FROM pg_stat_activity;
+SHOW max_connections;
+SHOW superuser_reserved_connections;
 "@
 [IO.File]::WriteAllText($sqlPath, $sql, (New-Object Text.UTF8Encoding($false)))
 
@@ -100,7 +107,7 @@ $lines = New-Object System.Collections.ArrayList
 [void]$lines.Add("=== Azure PostgreSQL row-level verification $(Get-Date -Format o) ===")
 [void]$lines.Add('Pod runs inside AKS and uses the aks-egress IP allowed by the PostgreSQL firewall rule.')
 [void]$lines.Add('Credentials are injected from Kubernetes Secret via secretKeyRef and are never printed.')
-[void]$lines.Add('Only SELECT statements are issued. No patient names or complaints are read.')
+[void]$lines.Add('Only read statements are issued (SELECT and SHOW). No patient names or complaints are read; connection data is counts only.')
 
 $created = $false
 try {
