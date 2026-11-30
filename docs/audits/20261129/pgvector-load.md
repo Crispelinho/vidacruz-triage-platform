@@ -5,28 +5,34 @@
 > Raw output:
 > - Before V7: [`pgvector-load-raw-before-v7.txt`](pgvector-load-raw-before-v7.txt)
 > - V7 + F-3 metrics, cap 100 per thread (all tests passed): [`pgvector-load-raw-v7-cap100.txt`](pgvector-load-raw-v7-cap100.txt)
-> - Current (cap 25 per thread; fails at 1,500 rows, see F-1b): [`pgvector-load-raw.txt`](pgvector-load-raw.txt)
+> - Cap 25 per thread, before the query rewrite (failed at 1,500 rows): [`pgvector-load-raw-cap25-before-rewrite.txt`](pgvector-load-raw-cap25-before-rewrite.txt)
+> - Current (cap 25 + query rewrite, all tests passed): [`pgvector-load-raw.txt`](pgvector-load-raw.txt)
 
 ## Summary
 
-- **F-1.** The first measurement (2026-11-29) failed the p95 gate at 10,000 fragments. The planner chose a sequential scan over out-of-line (TOAST) vectors instead of the HNSW index. Migration `V7__inline_embedding_storage.sql` stores the vectors inline, and the index is now used from about 1,800 rows.
-- **F-1b, open.** Below about 1,800 rows the planner uses a sequential scan, and there the p95 gate is **not reliably met**. At 1,503 rows, p95 measured 132.1, 177.0, 180.6 and **228.6 ms** in four runs.
+- **F-1, fixed by V7.** The first measurement (2026-11-29) failed the p95 gate at 10,000 fragments. The planner chose a sequential scan over out-of-line (TOAST) vectors instead of the HNSW index. Migration `V7__inline_embedding_storage.sql` stores the vectors inline, and the index is now used from about 1,800 rows.
+- **F-1b, fixed by the query rewrite.** Below about 1,800 rows the planner still uses a sequential scan.
+  - The old statement cast every row's vector to text and computed its score before keeping the top 4. At 1,503 rows, p95 measured 132 to 229 ms in four runs, so the gate was not reliably met.
+  - `VectorRepository.NEAREST_SQL` now orders and limits in a subquery and projects only the 4 rows kept.
+  - Same-run A/B at 1,503 rows: p95 drops from 210 / 254 ms to **66 / 60 ms**, and the single-query EXPLAIN from 30.1 to 3.5 ms.
 - **F-2.** `queued-task-cap` is now 25 per thread, approved by the owner: at most 104 tasks, down from 404.
 - **F-3.** Saturation now returns `503 RETRIEVAL_SATURATED` and shows in scheduler gauges and rejection counters.
 
-| ADR-04 load gate | Before V7 | V7 + F-3 + cap 25 |
+| ADR-04 load gate | Before V7 | Current: V7 + F-3 + cap 25 + rewrite |
 |---|---|---|
-| p95 < 200 ms at 20 concurrent, seed corpus (3 rows) | 47.1 ms | 33.5 ms |
-| Same, 1,003 rows | 41.2 ms (index) | 139.3 ms (seq scan) |
-| Same, 1,503 rows | not measured | **228.6 ms (seq scan), FAIL** (earlier runs: 132.1 / 177.0 / 180.6 ms) |
-| Same, 1,803 rows | not measured | 38.3 ms (index; cap-100 run, see note) |
-| Same, 2,003 rows | not measured | 34.0 ms (index; cap-100 run, see note) |
-| Same, 10,003 rows | **3,482.6 ms (seq scan), FAIL** | 48.6 ms (index) |
+| p95 < 200 ms at 20 concurrent, seed corpus (3 rows) | 47.1 ms | 70.2 ms |
+| Same, 1,003 rows | 41.2 ms (index) | 83.3 ms (seq scan) |
+| Same, 1,503 rows | not measured | **62.9 ms** (seq scan; 228.6 ms before the rewrite) |
+| Same, 1,803 rows | not measured | 43.0 ms (index) |
+| Same, 2,003 rows | not measured | 42.9 ms (index) |
+| Same, 10,003 rows | **3,482.6 ms (seq scan), FAIL** | 48.2 ms (index) |
 | Saturation fails fast | Yes, with a raw `RejectedExecutionException` (generic 500), after **400** queued tasks | Yes: HTTP **503 `RETRIEVAL_SATURATED`** after **100** queued tasks, rejection in 0.04 ms (F-2) |
 | Saturation visible in metrics | **Not met** | **Met**: `pgvector.jdbc.scheduler.{queued,threads,rejected}` and `assistant.answers{outcome="retrieval_saturated"}` |
 | JDBC pool sized to the scheduler | Pool 5, 4 threads; peak 4 active, 0 waiting (F-4) | Unchanged |
 
-Note: in the cap-25 run the crossover test stopped at its first failing size (1,503 rows). The 1,803 and 2,003-row figures therefore come from the preceding cap-100 run. At 20 concurrent the cap does not change latency, because no retrieval is refused (`rejected=0` in every 20-concurrent run).
+At 20 concurrent the cap does not change latency, because no retrieval is refused (`rejected=0` in every 20-concurrent run).
+
+The seed corpus p95 (70.2 ms) is higher than in earlier runs (33–54 ms) although its plan is unchanged. It is the first measurement after JVM start, and its JDBC service p99 (29.7 ms) shows a noisy start. It is well under the target.
 
 ADR-04 status is unchanged (Proposed). Acceptance is a separate decision under D-ADR-FORMAL.
 
@@ -77,13 +83,38 @@ ADR-04 status is unchanged (Proposed). Acceptance is a separate decision under D
 | Database | `pgvector/pgvector:pg17` (image `b513c48566e4`), PostgreSQL 17.12, default settings |
 | JVM | Java 21.0.8, Gradle 8.14.8 |
 
-Each figure comes from one run on a shared workstation. Across four post-V7 runs, the 1,003-row p95 ranged from 118.6 to 163.3 ms. The 1,503-row p95 was 132.1 ms in one run and 177.0 ms in another. Read the figures as orders of magnitude, not as a benchmark.
+Each figure comes from one run on a shared workstation, and the same size can vary by tens of milliseconds between runs. For example, the 1,503-row p95 before the rewrite ranged from 132 to 229 ms over four runs. Read the figures as orders of magnitude, not as a benchmark. The F-1b comparison is therefore an alternating A/B inside one run (see F-1b), not a comparison across runs.
 
 ## Latency at 20 concurrent retrievals
 
-### Current schema (V7)
+### Current: V7, cap 25 per thread, query rewrite
 
-Latest run, with cap 25 per thread. The crossover test stopped at 1,503 rows (F-1b), so 1,803 and 2,003 rows were not measured in this run:
+All 5 tests passed:
+
+| Corpus | Plan | End-to-end p50 / p95 / p99 (ms) | JDBC service p50 / p95 / p99 (ms) | Rejected |
+|---|---|---|---|---|
+| Seed, 3 rows | Seq scan | 23.6 / **70.2** / 107.3 | 4.6 / 14.4 / 29.7 | 0 |
+| 1,003 rows | Seq scan | 52.5 / **83.3** / 100.9 | 9.8 / 19.1 / 26.0 | 0 |
+| 1,503 rows | Seq scan | 40.9 / **62.9** / 72.6 | 7.8 / 13.9 / 16.8 | 0 |
+| 1,803 rows | HNSW index | 26.1 / **43.0** / 60.5 | 5.1 / 8.7 / 12.1 | 0 |
+| 2,003 rows | HNSW index | 27.8 / **42.9** / 63.6 | 5.3 / 8.8 / 16.6 | 0 |
+| 10,003 rows | HNSW index | 33.7 / **48.2** / 56.2 | 6.6 / 9.9 / 14.6 | 0 |
+| 10,003 rows, `enable_seqscan=off` (diagnostic) | HNSW index | 39.4 / 69.4 / 80.7 | 7.4 / 15.5 / 23.0 | 0 |
+
+10,003-row concurrency sweep (not asserted), all with 0 rejected:
+
+| Concurrency | p95 |
+|---|---|
+| 4 | 16.7 ms |
+| 50 | 125.6 ms |
+| 75 | 222.6 ms |
+| 100 | 438.3 ms |
+
+Above about 50 concurrent, the 4 scheduler threads, not the query, set the latency.
+
+### Cap 25 per thread, before the query rewrite
+
+In this run the crossover test stopped at 1,503 rows:
 
 | Corpus | Plan | End-to-end p50 / p95 / p99 (ms) | JDBC service p50 / p95 / p99 (ms) | Rejected |
 |---|---|---|---|---|
@@ -156,31 +187,49 @@ Each run records `EXPLAIN (ANALYZE, BUFFERS)` of the exact statement that `Vecto
 - V7 rewrites every row of `evidence_fragments` once, at deploy time. With the 3 seed rows, or a corpus of a few thousand rows, this is negligible.
 - `UPDATE` takes row locks, so ingestion should not run during the migration.
 
-### F-1b: side effect of V7 on small corpora
+### F-1b: small corpora after V7 (fixed by the query rewrite)
 
-With the vectors inline, the sequential scan of a small corpus is costed correctly, and for a single query it really is the cheapest plan.
+**The problem.** With the vectors inline, the sequential scan of a small corpus is costed correctly, and for a single query it really is the cheapest plan. The planner switches from the scan to the index between 1,500 and 1,800 rows.
 
-| Corpus | Planner choice | Single query (EXPLAIN ANALYZE) |
+The old statement put `CAST(embedding AS text)` and the score in the same `SELECT` as the `ORDER BY … LIMIT`. A sequential scan therefore evaluated them for **every** row, then sorted and kept 4.
+
+| Corpus | Planner choice | Single query, old statement |
 |---|---|---|
-| 1,003 rows | Seq scan, cost 530 | 10.3 ms |
-| 1,503 rows | Seq scan, cost 793 | 13.2 ms |
+| 1,003 rows | Seq scan, cost 530 | 10.3–23.5 ms |
+| 1,503 rows | Seq scan, cost 793 | 13.2–30.1 ms |
 | 1,803 rows | Index scan, cost 881 | 1.3 ms |
 | 2,003 rows | Index scan, cost 892 | 1.9 ms |
 
-The planner switches from the sequential scan to the index between 1,500 and 1,800 rows.
+The end-to-end p95 at 1,503 rows measured 132.1, 177.0, 180.6 and 228.6 ms in four runs. The gate failed in one of them.
 
-- Just below that point, one query takes 10–13 ms. Under 4-way concurrency the JDBC service time is 16–36 ms.
-- With the queue 5 deep, end-to-end p95 measured 118–177 ms across runs.
-- That passes, but the margin is thin: **23 ms** in the worst run, at 1,503 rows.
-- Before V7, 1,003 rows used the index (41 ms) because TOAST then made the scan look more expensive.
+**The fix: `VectorRepository.NEAREST_SQL`.** The inner subquery orders by the same `embedding <=> :query` expression the HNSW index serves, computes the distance once and applies `LIMIT`. The outer query casts the vector to text and computes the score only for the rows kept:
 
-**Query rewrite (candidate fix 2 of the first measurement): not done.** It would compute the cast and the score only for the `LIMIT` rows. In the pre-V7 diagnostic, a `SELECT id` scan took 80 ms against 368 ms for the full select list. Two reasons for not doing it:
-- With V7 the 10,000-row case already uses the index, and its select list is evaluated for 4 rows only.
-- Its benefit on the small-corpus scan was not measured here.
+```sql
+SELECT id, document_id, chunk_index, protocol, section, content,
+       CAST(embedding AS text) AS embedding_text,
+       GREATEST(0, LEAST(1, 1 - distance)) AS score
+FROM (SELECT id, document_id, chunk_index, protocol, section, content, embedding,
+             embedding <=> CAST(:query AS vector) AS distance
+      FROM evidence_fragments
+      ORDER BY embedding <=> CAST(:query AS vector)
+      LIMIT :limit) nearest
+ORDER BY distance
+```
 
-It remains the first option to widen the 1,500-row margin. The alternative is to lower `random_page_cost` for the retrieval role, so the planner picks the index earlier. Neither was measured.
+**Measured as an alternating A/B in one run.** The test switches the same repository between the old statement (kept in the test as `LEGACY_NEAREST_SQL`) and the production one. It runs legacy, rewritten, legacy, rewritten, 500 retrievals each, at 20 concurrent, on the same corpus:
 
-**Status: open.** In the latest run the gate failed at 1,503 rows: p95 228.6 ms, with JDBC service p95 47.9 ms and a single-query EXPLAIN of 15.5 ms. Across four runs at that size, p95 ranged from 132 to 229 ms. Workstation noise decides whether this size passes, so `./gradlew loadTest` is not reliably green today. This is not caused by the scheduler cap: there were no rejections at 20 concurrent. Closing it needs one of the two options above, measured. That is a separate change.
+| Corpus | Old statement p95, rounds 1 / 2 | Rewritten p95, rounds 1 / 2 | Single query (EXPLAIN ANALYZE), old → new |
+|---|---|---|---|
+| 1,003 rows (seq scan) | 184.4 / 160.2 ms | **83.4 / 52.8 ms** | 23.5 → **3.4 ms** |
+| 1,503 rows (seq scan) | 209.6 / 253.9 ms | **66.4 / 59.7 ms** | 30.1 → **3.5 ms** |
+| 10,003 rows (index) | 44.5 / 197.6 ms | **38.8 / 109.3 ms** | 2.4 → 2.8 ms |
+
+- On the sequential-scan sizes, JDBC service p95 falls from 33–51 ms to 12–20 ms, and the single query is about 8 times faster. The old statement failed the gate in that same run (253.9 ms); the rewrite stays under 85 ms.
+- On the index path there is no regression. The plan is the same index scan with a 4-row projection on top. Round 2 was noisy for both statements alike.
+- The planner's choice is unchanged: still a seq scan at 1,503 rows and the index from 1,803. The rewrite makes the scan cheap; it does not change which plan is picked.
+- Results are the same: `VectorRepositoryTest` (order and topK on a real pgvector) and `SeededCorpusRn05Test` (scores against the calibrated threshold) pass unchanged.
+
+Lowering `random_page_cost`, the other candidate, was not needed and was not measured.
 
 ## Finding F-2: saturation fails fast; queue now bounded at 25 per thread
 
