@@ -87,5 +87,5 @@ At the time of this proposal the schema owner was undecided: Flyway under TC-12 
   - The scheduler exposes `pgvector.jdbc.scheduler.queued`, `.threads` and `.rejected`, covering both JDBC adapters. In the saturation scenario they read 100, 4 and +200.
   - A live Compose run with real HTTP load confirmed the saturation in Prometheus and Grafana, and the `PgvectorSchedulerBacklog` and `PgvectorRetrievalSaturated` alerts fired. See [pgvector-saturation-grafana.md](../audits/20261130/pgvector-saturation-grafana.md) (PR #264).
   - `hikaricp_connections_pending` stays at 0, so the pool alone could not show this saturation.
-  - The JDBC pool is 5 (`JdbcConfiguration`), thread cap + 1. The measured peak was 4 active connections and 0 waiting.
+  - The JDBC pool is thread cap + 1, so 5 by default. `JdbcConfiguration` derives it from `clinical.vector-store.scheduler.thread-cap`, so the pool cannot fall below the thread count when only the thread cap is changed. The measured peak was 4 active connections and 0 waiting.
 - The evidence belongs in the `assistant-vector-store-isolation` change of `implementation-roadmap.md` (T-14, T-15).
