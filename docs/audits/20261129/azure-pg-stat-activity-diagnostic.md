@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Issue #251 asks whether the shared Azure PostgreSQL server is close to its non-superuser connection limit after the pool caps in PR #249 (`9b66b1c`). The numerical budget is derived from code (`3x5 + 3x10 = 45` against 47 usable slots), but no `pg_stat_activity` sample had been taken. This document records the reproducible procedure for that sample, together with why the first attempt failed.
+Issue #251 asks whether the shared Azure PostgreSQL server is close to its non-superuser connection limit after the pool caps in PR #249 (`9b66b1c`). The worst-case configured demand from code is `3x5 + 3x10 = 45` during a `maxSurge: 1` rollout, against 40 usable slots (50 total minus the measured `superuser_reserved_connections = 10`). PR #256 later changed the rollout to `maxSurge: 0`, reducing that demand to about 30. No `pg_stat_activity` sample had been taken when this procedure was written. This document records the reproducible procedure for that sample, together with why the first attempt failed.
 
 ## Why the first attempt failed
 
@@ -82,14 +82,18 @@ Comparison with the expected limits:
 
 - `max_connections = 50` matches the value reported earlier by `az postgres flexible-server parameter show`.
 - 16 sessions were open across the two application databases at sample time, all under `triage_admin`: 10 idle assistant, 5 idle triage, 1 active triage.
-- That is 31 slots below the 47 non-superuser budget, and far below the 45 worst-case configured total computed in PR #249.
-- Limitation: this is a point-in-time steady-state sample filtered to `triage` and `assistant`. It does not capture peak usage during a rolling update or sessions in other databases, so it does not prove the ceiling was never approached.
+- That sample is 24 slots below the 40-slot non-superuser budget. A separate read-only sample recorded in [`azure-followup-readonly-verification.md`](azure-followup-readonly-verification.md) counted roughly 23 application connections after excluding background workers, also within 40 slots.
+- The 45-connection worst case computed in PR #249 would have exceeded the 40-slot budget. PR #256 changed the rollout to `maxSurge: 0`, lowering the configured demand to about 30.
+- Limitation: these are point-in-time steady-state samples, not a time series. They do not capture peak usage during a rolling update or sessions in other databases, so they do not prove the ceiling was never approached.
 
-The temporary firewall rule was removed after the query; the final rule list contained only `aks-egress`. With deploy run #17 and the four pods at `Restart Count: 0` on image `01b8cbc`, all three acceptance criteria in #251 have evidence. Closing the issue still requires owner authorization. Nothing here closes ADR-05 or ADR-11, authorizes promotion to `release`/`main`, or changes the deployed configuration.
+The temporary firewall rule was removed after the query; the final rule list contained only `aks-egress`. With deploy run #17 and the four pods at `Restart Count: 0` on image `01b8cbc`, all three acceptance criteria in #251 were considered evidenced and the issue was closed `COMPLETED`. This acta was corrected afterwards to use the measured 40-slot budget instead of the earlier assumed 47 (issue #266). Nothing here closes ADR-05 or ADR-11, authorizes promotion to `release`/`main`, or changes the deployed configuration.
 
 ## Related evidence
 
 - [triage pod restart: owner report and read-only describe](triage-pod-restart-readonly-describe.md) — the failure and the post-fix pod state.
 - Issue #251 — traceability for the pool-cap fix.
-- PR #249 / commit `9b66b1c` — the code change.
+- PR #249 / commit `9b66b1c` — the pool-cap code change.
+- PR #256 — measured `superuser_reserved_connections = 10` and the `maxSurge: 0` rollout correction.
+- PR #261 — correction of the same budget figure in another acta.
+- Issue #266 — traceability for this correction.
 - Deploy run [#17](https://github.com/Crispelinho/vidacruz-triage-platform/actions/runs/46324034190) — deploy of the capped configuration.
