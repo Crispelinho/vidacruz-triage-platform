@@ -297,14 +297,14 @@
     {
       "type": "timeseries",
       "title": "pgvector retrieval saturation (per minute)",
-      "description": "ADR-04. Tasks the scheduler refused because its queue was full, and the consultations that ended in 503 RETRIEVAL_SATURATED. Any non-zero value means callers were turned away.",
+      "description": "ADR-04. Rejected tasks counts every refusal of the pgvector JDBC scheduler, whatever the endpoint (POST /asistente/consulta, GET /clinical/corpus/retrieve, ingestion). The second series counts only consultations (POST /asistente/consulta) that ended in 503 RETRIEVAL_SATURATED; a saturated /clinical/corpus/retrieve also answers 503 but is not in that series. Any non-zero value means callers were turned away.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 80 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
       "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
       "targets": [
         { "refId": "A", "expr": "sum by (application) (increase(pgvector_jdbc_scheduler_rejected_total[1m]))", "legendFormat": "{{application}} rejected tasks" },
-        { "refId": "B", "expr": "sum by (application) (increase(assistant_answers_total{outcome=\"retrieval_saturated\"}[1m]))", "legendFormat": "{{application}} 503 RETRIEVAL_SATURATED" }
+        { "refId": "B", "expr": "sum by (application) (increase(assistant_answers_total{outcome=\"retrieval_saturated\"}[1m]))", "legendFormat": "{{application}} consultations answered 503 RETRIEVAL_SATURATED" }
       ]
     }
   ]
