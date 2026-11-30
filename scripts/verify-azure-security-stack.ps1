@@ -1,6 +1,7 @@
 param(
     [string]$Kubeconfig = 'C:\Users\HP\AppData\Local\Temp\vidacruz-vidacruz-aks.kubeconfig',
-    [string]$PublicHost = 'https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com',
+    [Parameter(Mandatory)]
+    [string]$PublicHost,
     [string]$ReportPath = (Join-Path $env:TEMP 'azure-security-stack.txt'),
     [string]$PatientId = '16476d7d-1d50-4157-b406-9e9edc2958e5',
     [string]$ExpectedImageSha = '206ede741b216619b3be967ac317376bd1009e0b'

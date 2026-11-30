@@ -1,6 +1,7 @@
 param(
     [string]$Kubeconfig = 'C:\Users\HP\AppData\Local\Temp\vidacruz-vidacruz-aks.kubeconfig',
-    [string]$PublicHost = 'https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com',
+    [Parameter(Mandatory)]
+    [string]$PublicHost,
     [string]$ReportPath = (Join-Path $env:TEMP 'vidacruz-azure-r6.txt')
 )
 
