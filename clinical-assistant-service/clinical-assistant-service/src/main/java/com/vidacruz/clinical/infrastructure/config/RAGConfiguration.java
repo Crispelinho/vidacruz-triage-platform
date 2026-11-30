@@ -1,5 +1,7 @@
 package com.vidacruz.clinical.infrastructure.config;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,7 @@ import com.vidacruz.clinical.domain.ports.NamedLLMProvider;
 import com.vidacruz.clinical.domain.ports.VectorStore;
 import com.vidacruz.clinical.domain.services.CorpusIndex;
 import com.vidacruz.clinical.domain.services.CorpusIndexRefresher;
+import com.vidacruz.clinical.domain.services.CorpusIngestionQuota;
 import com.vidacruz.clinical.domain.services.CorpusIngestionService;
 import com.vidacruz.clinical.domain.services.GroundingCheck;
 import com.vidacruz.clinical.domain.services.RAGService;
@@ -70,7 +73,7 @@ import reactor.core.scheduler.Schedulers;
 @Import({ Resilience4jConfiguration.class, SpringAIChatConfiguration.class })
 @EnableConfigurationProperties({ OllamaProperties.class, GeminiProperties.class, GeminiEmbeddingProperties.class,
 		OpenCodeProperties.class, OpenRouterProperties.class, LLMRouterProperties.class, VectorStoreProperties.class,
-		GroundingProperties.class })
+		GroundingProperties.class, CorpusIngestionQuotaProperties.class })
 class RAGConfiguration {
 
 	@ConditionalOnProperty(name = "clinical.vector-store.mode", havingValue = "pgvector", matchIfMissing = true)
@@ -246,6 +249,12 @@ class RAGConfiguration {
 			VectorStore vectorStore, ClinicalDocumentRepository clinicalDocumentRepository, CorpusIndex corpusIndex) {
 		return new CorpusIngestionService(textChunker, embeddingProvider, vectorStore, clinicalDocumentRepository,
 				corpusIndex);
+	}
+
+	/** B-4: per-key ingestion quota, one hour window; the limit comes from clinical.corpus.ingestion-quota.max-per-hour. */
+	@Bean
+	CorpusIngestionQuota corpusIngestionQuota(CorpusIngestionQuotaProperties properties) {
+		return new CorpusIngestionQuota(properties.maxPerHour(), Duration.ofHours(1), Clock.systemUTC());
 	}
 
 	@Bean
