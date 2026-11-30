@@ -144,9 +144,29 @@ $kafka = & kubectl --kubeconfig $Kubeconfig --request-timeout=120s -n vidacruz e
 $ErrorActionPreference = $oldEap
 Check 'Kafka consumer carries traceparent' $kafka.Contains($traceId) "trace=$traceId present=$($kafka.Contains($traceId))"
 
-$jaeger = & kubectl --kubeconfig $Kubeconfig --request-timeout=90s -n vidacruz get svc -A 2>&1 | Out-String
-$jaegerPresent = $jaeger -match '(?i)jaeger'
-Check 'Jaeger in Azure (expected absent)' (-not $jaegerPresent) "present=$jaegerPresent; shared-trace evidence remains local-only"
+# Jaeger runs in the AKS namespace since #226. The registration's trace must reach both services through Kafka.
+$jaegerPort = 26686
+$portForward = Start-Process -FilePath kubectl -PassThru -WindowStyle Hidden -ArgumentList @(
+    '--kubeconfig', $Kubeconfig, '-n', 'vidacruz', 'port-forward', 'svc/jaeger', "$($jaegerPort):16686")
+$traceServices = @()
+$traceSpans = 0
+try {
+    for ($i = 0; $i -lt 30 -and $traceSpans -eq 0; $i++) {
+        Start-Sleep -Seconds 2
+        try {
+            $trace = Invoke-RestMethod -Uri "http://127.0.0.1:$jaegerPort/api/traces/$traceId" -TimeoutSec 10
+            $data = @($trace.data)[0]
+            if ($data) {
+                $traceSpans = @($data.spans).Count
+                $traceServices = @($data.spans | ForEach-Object { $data.processes.($_.processID).serviceName } | Sort-Object -Unique)
+            }
+        } catch { }
+    }
+} finally {
+    if ($portForward -and -not $portForward.HasExited) { Stop-Process -Id $portForward.Id -Force }
+}
+$shared = ($traceServices -contains 'triage-service') -and ($traceServices -contains 'clinical-assistant-service')
+Check 'Jaeger in Azure holds the shared trace' $shared "trace=$traceId spans=$traceSpans services=$($traceServices -join ',')"
 
 $failed = @($results | Where-Object { -not $_.Passed }).Count
 $passed = @($results | Where-Object { $_.Passed }).Count
