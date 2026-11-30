@@ -333,7 +333,10 @@ The test checks four things:
   - The comment there says this leaves one connection for Flyway and bursts above `thread-cap` 4.
   - It is **not** Hikari's default of 10.
 - Every run measured a peak of 4 active connections and 0 threads waiting for a connection. The pool never limits throughput; the 4-thread scheduler does.
-- ADR-04 says "sized to the scheduler thread count", while the implementation uses thread count + 1. This wording mismatch has no measured effect, and nothing was changed.
+- ADR-04 says "sized to the scheduler thread count", while the implementation uses thread count + 1. This wording mismatch has no measured effect.
+- **Coupling fixed (owner-approved, 2026-11-30).** The literal 5 was not tied to `clinical.vector-store.scheduler.thread-cap`. If only `thread-cap` had been raised, scheduler threads would have waited for a connection, and that wait shows only in `hikaricp_connections_pending`, not in the scheduler metrics.
+  - `JdbcConfiguration` now derives the pool as `thread-cap + 1` from `VectorStoreProperties`. With the default `thread-cap` of 4 the pool is still 5, so every measurement above is unchanged.
+  - `JdbcConfigurationTest` checks the default (5) and a configured `thread-cap` of 8 (pool 9).
 - The same scheduler also serves `JdbcClinicalDocumentAdapter` (the document registry), so corpus ingestion competes with retrieval for the 4 threads.
 
 ## Why the test is not in the default suite
