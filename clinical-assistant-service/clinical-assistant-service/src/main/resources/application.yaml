@@ -71,7 +71,9 @@ clinical:
     scheduler:
       # Bounded pool isolating blocking pgvector JDBC calls from the event loop (ADR-04, NFR-01).
       thread-cap: 4
-      queued-task-cap: 100
+      # Reactor applies this cap PER BACKING THREAD: total capacity is 4 running + 4 x 25 queued = 104 tasks, then
+      # RejectedExecutionException (503 RETRIEVAL_SATURATED on retrieval). Measured: docs/audits/20261129/pgvector-load.md.
+      queued-task-cap: 25
   resilience:
     # Per-node circuit breaker (ADR-09, C17 developer record). Each chain node gets its own instance.
     llm-circuit-breaker:

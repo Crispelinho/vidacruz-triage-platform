@@ -71,7 +71,7 @@ class RAGConfigurationTest {
 			VectorStoreProperties vector = context.getBean(VectorStoreProperties.class);
 			assertThat(vector.dimensions()).isEqualTo(768);
 			assertThat(vector.scheduler().threadCap()).isEqualTo(4);
-			assertThat(vector.scheduler().queuedTaskCap()).isEqualTo(100);
+			assertThat(vector.scheduler().queuedTaskCap()).isEqualTo(25);
 			assertThat(vector.relevanceThreshold()).isEqualTo(VectorStoreProperties.CALIBRATED_RELEVANCE_THRESHOLD);
 		});
 	}

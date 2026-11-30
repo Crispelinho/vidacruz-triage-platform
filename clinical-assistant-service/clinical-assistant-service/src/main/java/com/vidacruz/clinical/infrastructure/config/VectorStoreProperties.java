@@ -28,9 +28,10 @@ public record VectorStoreProperties(@DefaultValue("768") int dimensions,
 
 	/**
 	 * @param threadCap     maximum JDBC threads; size the JDBC pool to match
-	 * @param queuedTaskCap maximum queued retrievals; beyond it calls fail fast instead of queueing without limit
+	 * @param queuedTaskCap maximum queued tasks <em>per backing thread</em> (Reactor semantics), so the total queue is
+	 *                      {@code threadCap * queuedTaskCap}; beyond it calls fail fast instead of queueing without limit
 	 */
-	public record Scheduler(@DefaultValue("4") int threadCap, @DefaultValue("100") int queuedTaskCap) {
+	public record Scheduler(@DefaultValue("4") int threadCap, @DefaultValue("25") int queuedTaskCap) {
 
 		public Scheduler {
 			if (threadCap < 1 || queuedTaskCap < 0) {

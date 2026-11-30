@@ -71,7 +71,7 @@ class PgvectorRetrievalLoadTest {
 	/** Production values: application.yaml clinical.vector-store.scheduler and JdbcConfiguration. */
 	private static final int THREAD_CAP = 4;
 
-	private static final int QUEUED_TASK_CAP = 100;
+	private static final int QUEUED_TASK_CAP = 25;
 
 	private static final int POOL_SIZE = 5;
 
@@ -193,7 +193,8 @@ class PgvectorRetrievalLoadTest {
 	void tenThousandFragmentCorpusMeetsTheP95Target() {
 		Stats stats = measureCorpus("synthetic 10000", 10_000);
 		// Not asserted: shows how queueing on the 4-thread scheduler grows the end-to-end latency.
-		for (int concurrency : new int[] { 4, 50, 100 }) {
+		// Not asserted: near the 104-task capacity some retrievals are refused; the result line reports how many.
+		for (int concurrency : new int[] { 4, 50, 75, 100 }) {
 			report("synthetic 10000", concurrency, run(concurrency, SWEEP_ITERATIONS));
 		}
 		diagnoseWithIndexForced();
@@ -242,6 +243,8 @@ class PgvectorRetrievalLoadTest {
 		assertThat(started.await(10, TimeUnit.SECONDS)).as("all scheduler threads busy").isTrue();
 
 		int submitted = THREAD_CAP * QUEUED_TASK_CAP + 200;
+		// The counter is cumulative for the class (earlier sweeps may have been refused): compare the increment.
+		double rejectedBefore = meters.get("pgvector.jdbc.scheduler.rejected").counter().count();
 		AtomicInteger rejected = new AtomicInteger();
 		AtomicInteger firstRejectedAt = new AtomicInteger(-1);
 		AtomicReference<String> rejectionMessage = new AtomicReference<>();
@@ -267,9 +270,9 @@ class PgvectorRetrievalLoadTest {
 		// F-3: the saturation is now visible in the scheduler metrics while the queue is full.
 		double queuedGauge = meters.get("pgvector.jdbc.scheduler.queued").gauge().value();
 		double threadsGauge = meters.get("pgvector.jdbc.scheduler.threads").gauge().value();
-		double rejectedCounter = meters.get("pgvector.jdbc.scheduler.rejected").counter().count();
+		double rejectedCounter = meters.get("pgvector.jdbc.scheduler.rejected").counter().count() - rejectedBefore;
 		System.out.printf(LOG + "saturation metrics pgvector.jdbc.scheduler.queued=%.0f "
-				+ "pgvector.jdbc.scheduler.threads=%.0f pgvector.jdbc.scheduler.rejected=%.0f%n", queuedGauge,
+				+ "pgvector.jdbc.scheduler.threads=%.0f pgvector.jdbc.scheduler.rejected(increment)=%.0f%n", queuedGauge,
 				threadsGauge, rejectedCounter);
 		release.countDown();
 		assertThat(acceptedDone.await(5, TimeUnit.MINUTES)).as("queued retrievals drain").isTrue();
@@ -302,6 +305,7 @@ class PgvectorRetrievalLoadTest {
 		Stats stats = run(CONCURRENCY, MEASURED_ITERATIONS);
 		System.out.printf(LOG + "corpus label=%s rows=%d%n", label, rows);
 		report(label, CONCURRENCY, stats);
+		assertThat(stats.rejected()).as("no retrieval refused at %d concurrent", CONCURRENCY).isZero();
 		return stats;
 	}
 
@@ -379,29 +383,35 @@ class PgvectorRetrievalLoadTest {
 		repository.reset();
 		PoolSampler sampler = PoolSampler.start(dataSource);
 		ConcurrentLinkedQueue<Long> endToEnd = new ConcurrentLinkedQueue<>();
+		AtomicInteger rejected = new AtomicInteger();
 		long t0 = System.nanoTime();
 		List<ScoredEvidenceFragment> last = Flux.range(0, iterations)
 				.flatMap(i -> Mono.defer(() -> {
 					long start = System.nanoTime();
 					return store.similaritySearchWithScores(queries.get(i % queries.size()), TOP_K)
-							.doOnNext(result -> endToEnd.add(System.nanoTime() - start));
+							.doOnNext(result -> endToEnd.add(System.nanoTime() - start))
+							// Counted, not fatal: near the scheduler capacity some retrievals are refused (F-2).
+							.onErrorResume(RetrievalCapacityExceededException.class, error -> {
+								rejected.incrementAndGet();
+								return Mono.empty();
+							});
 				}), concurrency)
 				.blockLast(Duration.ofMinutes(10));
 		double seconds = (System.nanoTime() - t0) / 1e9;
 		sampler.stop();
 		// The seed corpus has only 3 fragments, fewer than topK.
-		assertThat(last).isNotEmpty().hasSizeLessThanOrEqualTo(TOP_K);
+		assertThat(last).isNotNull().isNotEmpty().hasSizeLessThanOrEqualTo(TOP_K);
 		return new Stats(Stats.of(new ArrayList<>(endToEnd)), Stats.of(repository.snapshot()), iterations / seconds,
-				sampler.maxActive.get(), sampler.maxPending.get());
+				sampler.maxActive.get(), sampler.maxPending.get(), rejected.get());
 	}
 
 	private static void report(String label, int concurrency, Stats stats) {
 		System.out.printf(LOG + "result label=%s concurrency=%d n=%d throughput=%.0f/s endToEnd p50=%.2fms "
 				+ "p95=%.2fms p99=%.2fms max=%.2fms | jdbcService p50=%.2fms p95=%.2fms p99=%.2fms | "
-				+ "hikari maxActive=%d maxPending=%d%n", label, concurrency, stats.endToEnd.count(), stats.throughput,
-				stats.endToEnd.p50Ms(), stats.endToEnd.p95Ms(), stats.endToEnd.p99Ms(), stats.endToEnd.maxMs(),
-				stats.service.p50Ms(), stats.service.p95Ms(), stats.service.p99Ms(), stats.maxActive,
-				stats.maxPending);
+				+ "hikari maxActive=%d maxPending=%d | rejected=%d%n", label, concurrency, stats.endToEnd.count(),
+				stats.throughput, stats.endToEnd.p50Ms(), stats.endToEnd.p95Ms(), stats.endToEnd.p99Ms(),
+				stats.endToEnd.maxMs(), stats.service.p50Ms(), stats.service.p95Ms(), stats.service.p99Ms(),
+				stats.maxActive, stats.maxPending, stats.rejected);
 	}
 
 	private static String syntheticText(Random random, int words) {
@@ -493,7 +503,7 @@ class PgvectorRetrievalLoadTest {
 	}
 
 	private record Stats(Percentiles endToEnd, Percentiles service, double throughput, int maxActive,
-			int maxPending) {
+			int maxPending, int rejected) {
 
 		double p95Ms() {
 			return endToEnd.p95Ms();
