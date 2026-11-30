@@ -80,3 +80,17 @@ Warming the model removed the 45 s cold-load tail, but the first measured call s
 - Server log: every request completed with 200 after the client had already cancelled it, at 11.6 s, 15.0 s, 18.0 s, 16.2 s, 18.8 s and 16.3 s. In attempt 2 the same warm requests took 4 to 10 s. The host was under load from other containers (Kubernetes pods running on the same Docker Desktop VM), which is the most likely cause, but this session did not measure CPU contention to prove it.
 - The abandoned requests keep generating on the server after the client cancels, so later runs queue behind them. This is a design issue in the router timeout, not only a hardware one.
 - Summary of Ollama five-run attempts on 2026-11-30: 2/5 (cold), 4/5 (warm), 0/5 (warm, host loaded). None passes the 5/5 rule. This is a finding for the developer: the 15 s production budget is not met reliably on this hardware.
+
+## Status summary for the cross-session request (2026-11-30)
+
+Checks by name only: `GEMINI_API_KEY`, `OPENCODE_API_KEY`, `OPENROUTER_API_KEY` not set in the shell; `ASSISTANT_API_KEY` set (value not read). Ollama is not installed on the host; it runs in container `vidacruz-e2e-ollama-1` with `qwen2.5:0.5b`, `llama3.2:1b` and `llama3.1:8b`.
+
+| Gate | Status | Reason | Evidence |
+|---|---|---|---|
+| 4 (static `ollama.*` key) | PASS for the request path; property resolution in a running app NOT RUN | Ollama logs show `POST /api/chat` with `qwen2.5:0.5b`; app not booted | `ollama-live-five-run-15s-qwen25-05b-results.json` and the Ollama server log |
+| 5 Ollama | FAIL | 2/5 (cold), 4/5 (warm), 0/5 (warm, host CPU at 100 %) at 15 s | `ollama-live-five-run-15s-qwen25-05b-*.json` (attempts 1, 2, 3) |
+| 5 Gemini | NOT RUN | `GEMINI_API_KEY` not set in the session | Existing record: run 46161357217 (5/5 per protocol, 2026-11-28) |
+| 5 OpenCode | NOT RUN | `OPENCODE_API_KEY` not set | none |
+| 5 OpenRouter | NOT RUN | `OPENROUTER_API_KEY` not set | Prior 429 runs 46161973529 and 46135638832 |
+| 6 full spike | NOT RUN | needs app stack and a second working node for failover | none |
+| 7 measured cost | NOT RUN (stopped) | adapter does not record token usage; no billing export | `docs/audits/20261129/llm-cost-estimate.md` |
