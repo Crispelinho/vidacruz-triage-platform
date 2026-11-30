@@ -1,0 +1,160 @@
+{
+  "generatedAt" : "2026-11-30T16:35:23.501436200Z",
+  "provider" : "gemini",
+  "model" : "gemini-3.5-flash-lite",
+  "transport" : "Spring AI GoogleGenAiChatModel streaming through SpringAIChatAdapter",
+  "keyHandling" : "GEMINI_API_KEY injected from the Actions secret; never persisted",
+  "runsPerProbe" : 5,
+  "topK" : 4,
+  "relevanceThreshold" : 0.2,
+  "retrieval" : "local lexical embeddings; no external embedding call",
+  "probes" : [ {
+    "protocol" : "PROTO-001",
+    "probe" : "medidas-iniciales",
+    "runs" : [ {
+      "run" : 1,
+      "passed" : true,
+      "latencyMs" : 3734,
+      "evidenceProtocol" : "PROTO-001",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 2,
+      "passed" : true,
+      "latencyMs" : 869,
+      "evidenceProtocol" : "PROTO-001",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 3,
+      "passed" : true,
+      "latencyMs" : 799,
+      "evidenceProtocol" : "PROTO-001",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 4,
+      "passed" : true,
+      "latencyMs" : 794,
+      "evidenceProtocol" : "PROTO-001",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 5,
+      "passed" : true,
+      "latencyMs" : 939,
+      "evidenceProtocol" : "PROTO-001",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    } ],
+    "passedRuns" : 5,
+    "passed" : true
+  }, {
+    "protocol" : "PROTO-002",
+    "probe" : "primer-antibiotico",
+    "runs" : [ {
+      "run" : 1,
+      "passed" : true,
+      "latencyMs" : 640,
+      "evidenceProtocol" : "PROTO-002",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 2,
+      "passed" : true,
+      "latencyMs" : 818,
+      "evidenceProtocol" : "PROTO-002",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 3,
+      "passed" : true,
+      "latencyMs" : 767,
+      "evidenceProtocol" : "PROTO-002",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 4,
+      "passed" : true,
+      "latencyMs" : 745,
+      "evidenceProtocol" : "PROTO-002",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 5,
+      "passed" : true,
+      "latencyMs" : 648,
+      "evidenceProtocol" : "PROTO-002",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    } ],
+    "passedRuns" : 5,
+    "passed" : true
+  }, {
+    "protocol" : "PROTO-003",
+    "probe" : "rehidratacion",
+    "runs" : [ {
+      "run" : 1,
+      "passed" : true,
+      "latencyMs" : 1430,
+      "evidenceProtocol" : "PROTO-003",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 2,
+      "passed" : true,
+      "latencyMs" : 1229,
+      "evidenceProtocol" : "PROTO-003",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 3,
+      "passed" : true,
+      "latencyMs" : 1039,
+      "evidenceProtocol" : "PROTO-003",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 4,
+      "passed" : true,
+      "latencyMs" : 1189,
+      "evidenceProtocol" : "PROTO-003",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    }, {
+      "run" : 5,
+      "passed" : true,
+      "latencyMs" : 1186,
+      "evidenceProtocol" : "PROTO-003",
+      "citationCount" : 1,
+      "usedModel" : "gemini/gemini-3.5-flash-lite"
+    } ],
+    "passedRuns" : 5,
+    "passed" : true
+  } ],
+  "invalidCitation" : {
+    "llmCalled" : true,
+    "invalidSourceOrigin" : "deterministic mutation of the real model answer",
+    "rejected" : true,
+    "exceptionType" : "InvalidCitationException",
+    "rawAnswerParsed" : true,
+    "invalidSourceObserved" : true,
+    "answerTextRetained" : false
+  },
+  "negativeProbes" : [ {
+    "probe" : "negative-1",
+    "noEvidence" : true,
+    "fixedNotice" : true,
+    "llmCalled" : false
+  }, {
+    "probe" : "negative-2",
+    "noEvidence" : true,
+    "fixedNotice" : true,
+    "llmCalled" : false
+  } ],
+  "llmCalls" : 16,
+  "cost" : {
+    "basis" : "Not measured: no billing API was queried"
+  },
+  "finishedAt" : "2026-11-30T16:35:41.779604400Z"
+}
