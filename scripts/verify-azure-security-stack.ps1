@@ -2,7 +2,7 @@ param(
     [string]$Kubeconfig = 'C:\Users\HP\AppData\Local\Temp\vidacruz-vidacruz-aks.kubeconfig',
     [string]$PublicHost = 'https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com',
     [string]$ReportPath = (Join-Path $env:TEMP 'azure-security-stack.txt'),
-    [string]$PatientId = '16476d7d-1d50-4157-b406-9e9edc2958e5',
+    [string]$PatientId = '',
     [string]$ExpectedImageSha = '206ede741b216619b3be967ac317376bd1009e0b'
 )
 
@@ -82,6 +82,18 @@ foreach ($url in $publicUrls) {
 Check -Name 'Public contract and health (16 URLs)' -Passed ($publicPass -eq 16) -Detail "$publicPass/16"
 
 # Authentication: missing key, bogus key and owner key on the same PHI read route.
+# A fixed patient UUID disappears when the database is recreated (it returned 404 after the 2026-11-30 rebuild).
+# Without -PatientId, create a synthetic patient per run with the triage key, then read it back with the owner key.
+if (-not $PatientId) {
+    $suffix = Get-Random -Minimum 10000 -Maximum 99999
+    $created = Invoke-Curl -Method POST -Url "$PublicHost/triage/pacientes" -Headers @{ 'X-API-Key' = $triageKey; 'Content-Type' = 'application/json' } -Body @{
+        nombre_completo = "Security stack check $suffix"; edad = 40; frecuencia_cardiaca = 80; presion_sistolica = 120
+        presion_diastolica = 80; spo2 = 98; temperatura = 36.6; dolor = 1; gcs = 15; queja_principal = 'Routine check'
+    }
+    if ($created.Status -eq '201') { $PatientId = ($created.Text | ConvertFrom-Json).id }
+    Check -Name 'create synthetic patient for owner check' -Passed ([bool]$PatientId) -Detail "status=$($created.Status)"
+    if (-not $PatientId) { throw 'Could not create the synthetic patient; owner check cannot run.' }
+}
 $patientUrl = "$PublicHost/triage/pacientes/$PatientId"
 $noKey = Invoke-Curl -Method GET -Url $patientUrl
 $noKeyOk = ($noKey.Status -eq '401' -and $noKey.Text -match '"code"\s*:\s*"UNAUTHORIZED"' -and $noKey.Text -match 'correlationId')
