@@ -325,7 +325,7 @@ The test checks four things:
 - `PgvectorSchedulerMetricsTest`
 - `MicrometerConsultationMetricsTest`, which now covers 5 outcomes
 
-**Not covered:** the metrics were checked through Micrometer in tests, not by scraping `/actuator/prometheus` on a running pod.
+**Live verification:** the scraped metrics, the dashboard panels and the two alerts were verified live in [pgvector-saturation-grafana.md](../20261130/pgvector-saturation-grafana.md) (PR #264). That run is a Compose deployment with real HTTP load on `/clinical/corpus/retrieve`.
 
 ## Finding F-4: JDBC pool size
 

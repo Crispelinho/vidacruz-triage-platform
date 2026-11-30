@@ -85,6 +85,7 @@ At the time of this proposal the schema owner was undecided: Flyway under TC-12 
     - Thread balancing is best effort, so a burst can be refused slightly below 104. One run had 1 rejection at 100 concurrent.
   - A rejected retrieval returns **503 `RETRIEVAL_SATURATED`**, through `RetrievalCapacityExceededException`, and counts as `assistant.answers{outcome="retrieval_saturated"}`. This applies on the vector search and on the document-title lookup of the retrieval path.
   - The scheduler exposes `pgvector.jdbc.scheduler.queued`, `.threads` and `.rejected`, covering both JDBC adapters. In the saturation scenario they read 100, 4 and +200.
+  - A live Compose run with real HTTP load confirmed the saturation in Prometheus and Grafana, and the `PgvectorSchedulerBacklog` and `PgvectorRetrievalSaturated` alerts fired. See [pgvector-saturation-grafana.md](../audits/20261130/pgvector-saturation-grafana.md) (PR #264).
   - `hikaricp_connections_pending` stays at 0, so the pool alone could not show this saturation.
   - The JDBC pool is 5 (`JdbcConfiguration`), thread cap + 1. The measured peak was 4 active connections and 0 waiting.
 - The evidence belongs in the `assistant-vector-store-isolation` change of `implementation-roadmap.md` (T-14, T-15).
