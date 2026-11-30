@@ -1,0 +1,70 @@
+﻿=== Azure R-06 verification 2026-11-30T06:20:25.9645257-05:00 ===
+Target: https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com
+TOTAL=13 PASS=12 FAIL=1
+
+PASS Health triage via /ops :: status=200
+PASS Health assistant via /ops :: status=200
+PASS Critical registration with traceparent :: status=201 level=CRITICO id=d3682dfd-c75a-43ab-b829-9bed66cba0d6 trace=7c2e9b41d8a64f30b5e7c1a9f2d6b845
+PASS RF-03 SLA escalation on Azure :: status=PENDIENTE level=CRITICO sla=5 id=6b6b82f8-2f2b-4eca-83b6-9d083ceb85d2
+PASS RF-06 invalid acknowledgement :: status=400 code=TRG-004
+PASS RF-06 acknowledgement :: status=200 state=RECONOCIDA
+PASS RF-06 duplicate acknowledgement :: status=409 code=TRG-009
+PASS RF-06 SSE snapshot + heartbeat :: snapshot=True heartbeat=True bytes=3089
+PASS RF-06 SSE live alert + resolved :: alertId=6b6b82f8-2f2b-4eca-83b6-9d083ceb85d2 live=True resolved=True
+PASS RF-06 patient transition to EN_CONSULTA :: status=200 state=EN_CONSULTA
+PASS RAG chat 5/5 real-provider smoke (PROTO-001) :: pass=5/5 runs=1:200/True 2:200/True 3:200/True 4:200/True 5:200/True
+PASS Kafka consumer carries traceparent :: trace=7c2e9b41d8a64f30b5e7c1a9f2d6b845 present=True
+FAIL Jaeger in Azure (expected absent) :: present=True; shared-trace evidence remains local-only
+
+--- SSE raw ---
+event:alerta
+data:{"id":"6b6b82f8-2f2b-4eca-83b6-9d083ceb85d2","pacienteId":"d3682dfd-c75a-43ab-b829-9bed66cba0d6","nivel":"CRITICO","slaMinutos":5,"fechaRegistro":"2026-11-30T11:13:49.166909Z","fechaEscalamiento":"2026-11-30T11:19:01.659452Z","minutosEsperaAlEscalar":5.20,"estado":"PENDIENTE","reconocidaPor":null,"fechaReconocimiento":null,"fechaResolucion":null,"actualizadaEn":"2026-11-30T11:19:01.659452Z"}
+
+event:alerta
+data:{"id":"0bfb8501-124e-4316-aa5f-80d8e2d5e36a","pacienteId":"24846ac3-641d-432d-9226-6c6fc5fa430d","nivel":"CRITICO","slaMinutos":5,"fechaRegistro":"2026-11-30T11:13:55.812805Z","fechaEscalamiento":"2026-11-30T11:19:01.661152Z","minutosEsperaAlEscalar":5.08,"estado":"PENDIENTE","reconocidaPor":null,"fechaReconocimiento":null,"fechaResolucion":null,"actualizadaEn":"2026-11-30T11:19:01.661152Z"}
+
+event:alerta
+data:{"id":"e3ec46b7-0d78-4e0b-8ab7-5504881beafc","pacienteId":"d8118d67-e373-4214-a596-ca515c3c42e8","nivel":"CRITICO","slaMinutos":5,"fechaRegistro":"2026-11-30T11:13:57.264742Z","fechaEscalamiento":"2026-11-30T11:19:01.663151Z","minutosEsperaAlEscalar":5.07,"estado":"PENDIENTE","reconocidaPor":null,"fechaReconocimiento":null,"fechaResolucion":null,"actualizadaEn":"2026-11-30T11:19:01.663151Z"}
+
+event:alerta
+data:{"id":"6b6b82f8-2f2b-4eca-83b6-9d083ceb85d2","pacienteId":"d3682dfd-c75a-43ab-b829-9bed66cba0d6","nivel":"CRITICO","slaMinutos":5,"fechaRegistro":"2026-11-30T11:13:49.166909Z","fechaEscalamiento":"2026-11-30T11:19:01.659452Z","minutosEsperaAlEscalar":5.20,"estado":"RECONOCIDA","reconocidaPor":"dra-garcia","fechaReconocimiento":"2026-11-30T11:19:12.340886Z","fechaResolucion":null,"actualizadaEn":"2026-11-30T11:19:12.340886Z"}
+
+event:alerta
+data:{"id":"6b6b82f8-2f2b-4eca-83b6-9d083ceb85d2","pacienteId":"d3682dfd-c75a-43ab-b829-9bed66cba0d6","nivel":"CRITICO","slaMinutos":5,"fechaRegistro":"2026-11-30T11:13:49.166909Z","fechaEscalamiento":"2026-11-30T11:19:01.659452Z","minutosEsperaAlEscalar":5.20,"estado":"RESUELTA","reconocidaPor":"dra-garcia","fechaReconocimiento":"2026-11-30T11:19:12.340886Z","fechaResolucion":"2026-11-30T11:19:13.546885Z","actualizadaEn":"2026-11-30T11:19:13.546885Z"}
+
+:latido
+
+event:alerta
+data:{"id":"0bfb8501-124e-4316-aa5f-80d8e2d5e36a","pacienteId":"24846ac3-641d-432d-9226-6c6fc5fa430d","nivel":"CRITICO","slaMinutos":5,"fechaRegistro":"2026-11-30T11:13:55.812805Z","fechaEscalamiento":"2026-11-30T11:19:01.661152Z","minutosEsperaAlEscalar":5.08,"estado":"RECONOCIDA","reconocidaPor":"Dra. Rojas","fechaReconocimiento":"2026-11-30T11:19:26.454806Z","fechaResolucion":null,"actualizadaEn":"2026-11-30T11:19:26.454806Z"}
+
+event:alerta
+data:{"id":"0bfb8501-124e-4316-aa5f-80d8e2d5e36a","pacienteId":"24846ac3-641d-432d-9226-6c6fc5fa430d","nivel":"CRITICO","slaMinutos":5,"fechaRegistro":"2026-11-30T11:13:55.812805Z","fechaEscalamiento":"2026-11-30T11:19:01.661152Z","minutosEsperaAlEscalar":5.08,"estado":"RESUELTA","reconocidaPor":"Dra. Rojas","fechaReconocimiento":"2026-11-30T11:19:26.454806Z","fechaResolucion":"2026-11-30T11:19:26.866160Z","actualizadaEn":"2026-11-30T11:19:26.866160Z"}
+
+
+--- Kafka excerpt ---
+traceparent:00-604eb6ab122662dc6f9dc3c585182670-2182ca22080b5cda-01	{"fechaRegistro":"2026-11-30T11:13:55.812805457Z","nivel":"CRITICO","slaMinutos":5,"estado":"REGISTRADO","eventType":"paciente_registrado","eventId":"bf5d0637-1359-4b04-8237-7d63c723cc7c","schemaVersion":1,"pacienteId":"24846ac3-641d-432d-9226-6c6fc5fa430d","pacienteSequence":1,"occurredAt":"2026-11-30T11:13:55.812805457Z","correlationId":"a6166bbe-6df0-460b-9eca-a6435370582b"}
+NO_HEADERS	{"fechaEscalamiento":"2026-11-30T11:19:01.661152Z","nivel":"CRITICO","slaMinutos":5,"eventType":"paciente_escalado","eventId":"bc1beff2-f9f8-4619-9634-3ff20eaaae2b","schemaVersion":1,"pacienteId":"24846ac3-641d-432d-9226-6c6fc5fa430d","pacienteSequence":2,"occurredAt":"2026-11-30T11:19:01.661152Z","correlationId":"a6fe763e-55fa-423e-b3d8-7f395311b8c2"}
+traceparent:00-9c9b5d67280a09bf8a70038c7f997f21-540712c63c829df4-01	{"estadoAnterior":"REGISTRADO","fechaEntradaConsulta":"2026-11-30T11:19:26.866159867Z","eventType":"paciente_en_consulta","eventId":"94731bef-bd0b-4803-b40d-79afe9dadd1b","schemaVersion":1,"pacienteId":"24846ac3-641d-432d-9226-6c6fc5fa430d","pacienteSequence":3,"occurredAt":"2026-11-30T11:19:26.866159867Z","correlationId":"04e291f1-36b7-443c-b051-0957294e2604"}
+traceparent:00-7c2e9b41d8a64f30b5e7c1a9f2d6b845-ebd79ba144ccb6ad-01	{"fechaRegistro":"2026-11-30T11:13:49.166909141Z","nivel":"CRITICO","slaMinutos":5,"estado":"REGISTRADO","eventType":"paciente_registrado","eventId":"4859829a-3d78-4f38-bedb-cb5d53f656e5","schemaVersion":1,"pacienteId":"d3682dfd-c75a-43ab-b829-9bed66cba0d6","pacienteSequence":1,"occurredAt":"2026-11-30T11:13:49.166909141Z","correlationId":"6d37afcb-7e7c-4d82-ab6e-dd34a6e5c5df"}
+traceparent:00-4ac89230aa8f21d2d1c63495af314f4b-1f55e8f2abceb0ef-01	{"fechaRegistro":"2026-11-30T11:13:56.078810302Z","nivel":"URGENTE","slaMinutos":10,"estado":"REGISTRADO","eventType":"paciente_registrado","eventId":"62c839da-95bf-4ea7-a37f-5ff3629494b1","schemaVersion":1,"pacienteId":"85d42040-dc61-4a53-8dab-13ed0dc17956","pacienteSequence":1,"occurredAt":"2026-11-30T11:13:56.078810302Z","correlationId":"252a8354-f720-441a-954b-0292737399cc"}
+traceparent:00-36b76581880a92fc0608a5ad268b7c11-29bf5e9cc8bb65b7-01	{"nivel":"URGENTE_2","fechaRegistro":"2026-11-30T11:13:56.369529119Z","estado":"REGISTRADO","slaMinutos":30,"eventType":"paciente_registrado","eventId":"9113936e-0269-4c89-8294-786794682bec","schemaVersion":1,"pacienteId":"49d9db2e-d611-46e9-bb21-539e6c210a2e","pacienteSequence":1,"occurredAt":"2026-11-30T11:13:56.369529119Z","correlationId":"cca607a4-9431-4cf6-8391-840277718190"}
+traceparent:00-122659ad2ee1d9871ac0a634d744bc67-494a4fddf32536b0-01	{"fechaRegistro":"2026-11-30T11:13:57.264742433Z","nivel":"CRITICO","slaMinutos":5,"estado":"REGISTRADO","eventType":"paciente_registrado","eventId":"8aea4bad-14df-4115-95cf-74085ce8fe6b","schemaVersion":1,"pacienteId":"d8118d67-e373-4214-a596-ca515c3c42e8","pacienteSequence":1,"occurredAt":"2026-11-30T11:13:57.264742433Z","correlationId":"85482078-97c9-496c-8624-9f6bad3b8cab"}
+NO_HEADERS	{"fechaEscalamiento":"2026-11-30T11:19:01.659452Z","nivel":"CRITICO","slaMinutos":5,"eventType":"paciente_escalado","eventId":"eeddc7c3-eeb0-4e5d-b02f-1a0975c2bce7","schemaVersion":1,"pacienteId":"d3682dfd-c75a-43ab-b829-9bed66cba0d6","pacienteSequence":2,"occurredAt":"2026-11-30T11:19:01.659452Z","correlationId":"f648d432-76d4-49d4-a358-4abdc991b7a7"}
+NO_HEADERS	{"fechaEscalamiento":"2026-11-30T11:19:01.663151Z","nivel":"CRITICO","slaMinutos":5,"eventType":"paciente_escalado","eventId":"ddfff7d0-b8fc-4955-8682-96c619ae862b","schemaVersion":1,"pacienteId":"d8118d67-e373-4214-a596-ca515c3c42e8","pacienteSequence":2,"occurredAt":"2026-11-30T11:19:01.663151Z","correlationId":"60f2ad3e-f311-49d1-9589-3d5d2b734c89"}
+traceparent:00-60a444803033fe2c788b5b65ddf4cdd1-fcec34cc59e5438c-01	{"fechaEntradaConsulta":"2026-11-30T11:19:13.546884882Z","estadoAnterior":"REGISTRADO","eventType":"paciente_en_consulta","eventId":"380f232a-b4f6-4bd5-81f5-a5cd0cb025c9","schemaVersion":1,"pacienteId":"d3682dfd-c75a-43ab-b829-9bed66cba0d6","pacienteSequence":3,"occurredAt":"2026-11-30T11:19:13.546884882Z","correlationId":"fb0f57b3-e8f9-4d23-91d8-b3fca8575f47"}
+traceparent:00-f007a9ffcadbe44f46339c1cf8c2c2c2-2a1a02098180abe4-01	{"fechaRegistro":"2026-11-30T11:13:56.770708126Z","nivel":"NO_URGENTE","slaMinutos":60,"estado":"REGISTRADO","eventType":"paciente_registrado","eventId":"ed4a59e8-0cd7-4434-81da-e8253e6cf392","schemaVersion":1,"pacienteId":"427d2e26-7cab-429f-b1b4-f69c68fd831b","pacienteSequence":1,"occurredAt":"2026-11-30T11:13:56.770708126Z","correlationId":"a8c25326-a642-4311-9efb-832f1075f963"}
+traceparent:00-6b14f2deab406a955d9af3f18fa9a449-0b9951e96de98e7e-01	{"nivel":"NO_URGENTE_2","fechaRegistro":"2026-11-30T11:13:57.021446574Z","estado":"REGISTRADO","slaMinutos":120,"eventType":"paciente_registrado","eventId":"66803a23-ae1c-4bcb-bc7c-c4e76856ce1c","schemaVersion":1,"pacienteId":"315323a5-1ce0-49af-8ff6-7a8491c52024","pacienteSequence":1,"occurredAt":"2026-11-30T11:13:57.021446574Z","correlationId":"30e051b7-c912-414d-a83c-aa3c9b0eb508"}
+traceparent:00-efc74309fe80b7c8498b44ea2056ac9b-d80a6e8e59431c06-01	{"fechaEntradaConsulta":"2026-11-30T11:13:58.301354015Z","estadoAnterior":"REGISTRADO","eventType":"paciente_en_consulta","eventId":"b03ab459-086f-48eb-93ec-de4d1b473e45","schemaVersion":1,"pacienteId":"427d2e26-7cab-429f-b1b4-f69c68fd831b","pacienteSequence":2,"occurredAt":"2026-11-30T11:13:58.301354015Z","correlationId":"d5a663c5-08ff-4573-af1c-6d0045403846"}
+traceparent:00-6268a98e7b930ba10e32b9eff39c7221-0473599827481cb3-01	{"fechaAlta":"2026-11-30T11:13:58.595493989Z","estadoAnterior":"EN_CONSULTA","eventType":"paciente_alta","eventId":"7287c265-7e92-4837-913c-70d2b7007848","schemaVersion":1,"pacienteId":"427d2e26-7cab-429f-b1b4-f69c68fd831b","pacienteSequence":3,"occurredAt":"2026-11-30T11:13:58.595493989Z","correlationId":"ab1e34f1-9b9d-4bbf-b713-b6e8bfbc07e1"}
+traceparent:00-4804dfcf96a3b649c0924261cda3cc36-30aaffe0d9afbb03-01	{"fechaAlta":"2026-11-30T11:13:59.106655820Z","estadoAnterior":"REGISTRADO","eventType":"paciente_alta","eventId":"bebaa257-e4b1-4543-9776-5432df88dfa8","schemaVersion":1,"pacienteId":"315323a5-1ce0-49af-8ff6-7a8491c52024","pacienteSequence":2,"occurredAt":"2026-11-30T11:13:59.106655820Z","correlationId":"b56bb3f2-262a-4323-a823-d4720e9a0677"}
+kubectl.exe : [2026-11-30 11:20:21,581] ERROR Error processing message, terminating consumer process:  
+(org.apache.kafka.tools.consumer.ConsoleConsumer)
+En C:\tmp\verify-azure-r6-52b9a6f.ps1: 143 Carácter: 10
++ $kafka = & kubectl --kubeconfig $Kubeconfig --request-timeout=120s -n ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2026-11-30 11:...onsoleConsumer):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+org.apache.kafka.common.errors.TimeoutException
+Processed a total of 15 messages
+
