@@ -92,8 +92,13 @@ services:
 
   redis:
     image: redis:7.2-alpine
+    # B-1: Redis only answers after AUTH. The default is for the local one-command run; set REDIS_PASSWORD in .env.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-redis_local}"]
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+    environment:
+      # redis-cli reads REDISCLI_AUTH, so the healthcheck can ping without the password on its command line.
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-redis_local}
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -205,6 +210,7 @@ services:
       SPRING_R2DBC_PASSWORD: ${ASSISTANT_DB_PASSWORD:-assistant_local}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_local}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       PATIENT_EVENTS_TOPIC: triaje.eventos
       URGENCY_CONSUMER_ENABLED: "true"
