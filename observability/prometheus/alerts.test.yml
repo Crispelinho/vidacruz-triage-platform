@@ -25,6 +25,10 @@ tests:
         values: "4x80"
       - series: 'triage_outbox_requires_review'
         values: "0x80"
+      - series: 'pgvector_jdbc_scheduler_queued{application="clinical-assistant-service"}'
+        values: "0 2 0 1 0x76"
+      - series: 'pgvector_jdbc_scheduler_rejected_total{application="clinical-assistant-service"}'
+        values: "0x80"
     promql_expr_test:
       - expr: ALERTS
         eval_time: 15m
@@ -218,3 +222,45 @@ tests:
         exp_samples:
           - labels: '{alertname="OutboxEventsNeedReview", alertstate="firing"}'
             value: 1
+
+  - name: a sustained pgvector backlog is pending, then firing
+    interval: 15s
+    input_series:
+      - series: 'pgvector_jdbc_scheduler_queued{application="clinical-assistant-service"}'
+        values: "0 80x20"
+    promql_expr_test:
+      - expr: count by (alertname, alertstate, application) (ALERTS)
+        eval_time: 45s
+        exp_samples:
+          - labels: '{alertname="PgvectorSchedulerBacklog", alertstate="pending", application="clinical-assistant-service"}'
+            value: 1
+      - expr: count by (alertname, alertstate, application) (ALERTS)
+        eval_time: 2m
+        exp_samples:
+          - labels: '{alertname="PgvectorSchedulerBacklog", alertstate="firing", application="clinical-assistant-service"}'
+            value: 1
+
+  - name: a short pgvector burst that drains within a minute stays quiet
+    interval: 15s
+    input_series:
+      - series: 'pgvector_jdbc_scheduler_queued{application="clinical-assistant-service"}'
+        values: "0 90 90 90 0x16"
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 4m
+        exp_samples: []
+
+  - name: a pgvector rejection fires at once and clears after five quiet minutes
+    interval: 15s
+    input_series:
+      - series: 'pgvector_jdbc_scheduler_rejected_total{application="clinical-assistant-service"}'
+        values: "0x8 3x40"
+    promql_expr_test:
+      - expr: count by (alertname, alertstate, application) (ALERTS)
+        eval_time: 2m30s
+        exp_samples:
+          - labels: '{alertname="PgvectorRetrievalSaturated", alertstate="firing", application="clinical-assistant-service"}'
+            value: 1
+      - expr: ALERTS
+        eval_time: 9m
+        exp_samples: []

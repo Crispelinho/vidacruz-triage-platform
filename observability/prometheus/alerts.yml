@@ -72,3 +72,21 @@ groups:
           severity: warning
         annotations:
           summary: "Outbox events are flagged for operator review (ADR-03)"
+
+      # ADR-04. The queue cap is per thread: 4 threads x 25 = 100 queued retrievals in total. Half of that, sustained,
+      # means PostgreSQL is slower than the incoming load and rejections are close. Retune if the cap changes.
+      - alert: PgvectorSchedulerBacklog
+        expr: max by (application) (pgvector_jdbc_scheduler_queued) > 50
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 50 retrievals are waiting for the pgvector JDBC scheduler in {{ $labels.application }}"
+
+      # A rejection already reached a caller as 503 RETRIEVAL_SATURATED, so there is no pending period.
+      - alert: PgvectorRetrievalSaturated
+        expr: sum by (application) (increase(pgvector_jdbc_scheduler_rejected_total[5m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The pgvector JDBC scheduler of {{ $labels.application }} is rejecting retrievals (503 RETRIEVAL_SATURATED)"

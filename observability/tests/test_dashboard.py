@@ -54,6 +54,32 @@ class PoolPanel(unittest.TestCase):
                 self.assertIn(metric, expressions)
 
 
+class PgvectorSchedulerPanels(unittest.TestCase):
+    # ADR-04: Hikari pending stays at 0 under saturation, so the scheduler itself must be on the dashboard.
+
+    def test_shows_queue_depth_and_threads(self):
+        expressions = " ".join(t["expr"] for t in PANELS["pgvector JDBC scheduler: queue and threads"]["targets"])
+        for metric in ("pgvector_jdbc_scheduler_queued", "pgvector_jdbc_scheduler_threads"):
+            with self.subTest(metric):
+                self.assertIn(metric, expressions)
+
+    def test_shows_rejections_and_the_503_outcome(self):
+        expressions = " ".join(t["expr"] for t in PANELS["pgvector retrieval saturation (per minute)"]["targets"])
+        self.assertIn("pgvector_jdbc_scheduler_rejected_total", expressions)
+        self.assertIn('assistant_answers_total{outcome="retrieval_saturated"}', expressions)
+
+    def test_panels_do_not_overlap_the_rest_of_the_dashboard(self):
+        def cells(panel):
+            g = panel["gridPos"]
+            return {(x, y) for x in range(g["x"], g["x"] + g["w"]) for y in range(g["y"], g["y"] + g["h"])}
+
+        occupied = set()
+        for panel in DASHBOARD["panels"]:
+            with self.subTest(panel["title"]):
+                self.assertFalse(occupied & cells(panel))
+                occupied |= cells(panel)
+
+
 class QueryArithmetic(unittest.TestCase):
 
     def assert_promql(self, tests):
