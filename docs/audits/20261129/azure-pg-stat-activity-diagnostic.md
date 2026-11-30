@@ -66,13 +66,26 @@ call "%AZ%" postgres flexible-server firewall-rule delete -g vidacruz-rg -s vida
 
 ## Result
 
-Pending owner execution. The output of `SHOW max_connections` and the grouped `pg_stat_activity` counts are to be compared with:
+The owner executed the procedure from their workstation on 2026-11-29. Output, without credentials or IP addresses:
 
-- `max_connections = 50` reported earlier by `az postgres flexible-server parameter show`.
-- 47 usable non-superuser slots.
-- The worst-case configured total of 45 connections during a rolling update, as computed in PR #249.
+```
+max_connections = 50
 
-Until that sample exists, #251 stays open and the live check remains an unverified acceptance criterion. Nothing here closes ADR-05 or ADR-11, authorizes promotion to `release`/`main`, or changes the deployed configuration.
+ datname  |   usename    | state  | count
+-----------+--------------+--------+-------
+ assistant | triage_admin | idle   |    10
+ triage    | triage_admin | idle   |     5
+ triage    | triage_admin | active |     1
+```
+
+Comparison with the expected limits:
+
+- `max_connections = 50` matches the value reported earlier by `az postgres flexible-server parameter show`.
+- 16 sessions were open across the two application databases at sample time, all under `triage_admin`: 10 idle assistant, 5 idle triage, 1 active triage.
+- That is 31 slots below the 47 non-superuser budget, and far below the 45 worst-case configured total computed in PR #249.
+- Limitation: this is a point-in-time steady-state sample filtered to `triage` and `assistant`. It does not capture peak usage during a rolling update or sessions in other databases, so it does not prove the ceiling was never approached.
+
+The temporary firewall rule was removed after the query; the final rule list contained only `aks-egress`. With deploy run #17 and the four pods at `Restart Count: 0` on image `01b8cbc`, all three acceptance criteria in #251 have evidence. Closing the issue still requires owner authorization. Nothing here closes ADR-05 or ADR-11, authorizes promotion to `release`/`main`, or changes the deployed configuration.
 
 ## Related evidence
 
