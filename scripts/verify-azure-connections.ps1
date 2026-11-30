@@ -84,12 +84,16 @@ try {
     $pod = $pods.items[0].metadata.name
 
     $jar = (& kubectl --kubeconfig $Kubeconfig --request-timeout=90s -n $Namespace exec $pod -c $Container -- `
-            sh -c "unzip -Z1 /app/app.jar | grep -E 'BOOT-INF/lib/postgresql-[0-9.]+\.jar$' | head -1" 2>&1 | Out-String).Trim()
+            sh -c "unzip -l /app/app.jar | grep -oE 'BOOT-INF/lib/postgresql-[0-9.]+\.jar' | head -1" 2>&1 | Out-String).Trim()
     if (-not $jar) { throw 'PostgreSQL JDBC driver not found inside /app/app.jar' }
 
     $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($classPath))
-    $setup = "unzip -p /app/app.jar $jar > /tmp/pg.jar; echo $b64 | base64 -d > /tmp/VerifyConnections.class; wc -c /tmp/pg.jar /tmp/VerifyConnections.class"
-    & kubectl --kubeconfig $Kubeconfig --request-timeout=90s -n $Namespace exec $pod -c $Container -- sh -c $setup 2>&1 | Out-Null
+    # The class travels on stdin: passing ~4 KB of base64 as a command argument was truncated by PowerShell quoting,
+    # which made java report "could not find or load main class". The exit code is checked so that cannot pass silently.
+    # tr keeps only base64 characters: PowerShell piping can add CR/LF or a BOM that busybox base64 rejects.
+    $setup = "unzip -p /app/app.jar $jar > /tmp/pg.jar && tr -cd 'A-Za-z0-9+/=' | base64 -d > /tmp/VerifyConnections.class && wc -c /tmp/pg.jar /tmp/VerifyConnections.class"
+    $setupOut = $b64 | & kubectl --kubeconfig $Kubeconfig --request-timeout=90s -n $Namespace exec -i $pod -c $Container -- sh -c $setup 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { throw "transfer of the probe class failed: $setupOut" }
 
     $result = & kubectl --kubeconfig $Kubeconfig --request-timeout=180s -n $Namespace exec $pod -c $Container -- `
             java -cp /tmp/pg.jar:/tmp VerifyConnections 2>&1 | Out-String
