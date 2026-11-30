@@ -1,4 +1,4 @@
-# Raw [pgvector-load] output of ./gradlew loadTest (PgvectorRetrievalLoadTest), 2026-11-29.
+# Raw [pgvector-load] output of ./gradlew loadTest BEFORE V7 (vectors TOASTed), 2026-11-29.
 # Source: build/test-results/loadTest/TEST-com.vidacruz.clinical.integration.PgvectorRetrievalLoadTest.xml <system-out>.
 # Decimal separators are commas because the JVM ran with a Spanish locale.
 [pgvector-load] env java=21.0.8 os=Windows 11/amd64 cpus=16 image=pgvector/pgvector:pg17 postgres=17.12 (Debian 17.12-1.pgdg12+1)

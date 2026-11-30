@@ -1,0 +1,112 @@
+# Raw [pgvector-load] output of ./gradlew loadTest AFTER V7__inline_embedding_storage.sql, 2026-11-30.
+# Source: build/test-results/loadTest/TEST-com.vidacruz.clinical.integration.PgvectorRetrievalLoadTest.xml <system-out>.
+# Decimal separators are commas because the JVM ran with a Spanish locale. Query vectors are elided.
+[pgvector-load] env java=21.0.8 os=Windows 11/amd64 cpus=16 image=pgvector/pgvector:pg17 postgres=17.12 (Debian 17.12-1.pgdg12+1)
+[pgvector-load] config threadCap=4 queuedTaskCap=100 hikariMax=5 concurrency=20 warmup=200 measured=1000 topK=4 queries=50
+[pgvector-load] plan label=seed (V4/V6) hnswIndexUsed=false
+[pgvector-load] plan   Limit  (cost=2.11..2.11 rows=3 width=130) (actual time=0.174..0.176 rows=3 loops=1)
+[pgvector-load] plan     Buffers: shared hit=5
+[pgvector-load] plan     ->  Sort  (cost=2.11..2.11 rows=3 width=130) (actual time=0.172..0.174 rows=3 loops=1)
+[pgvector-load] plan           Sort Key: ((embedding <=> '[768-dim query vector elided]'::vector))
+[pgvector-load] plan           Sort Method: quicksort  Memory: 31kB
+[pgvector-load] plan           Buffers: shared hit=5
+[pgvector-load] plan           ->  Seq Scan on evidence_fragments  (cost=0.00..2.08 rows=3 width=130) (actual time=0.037..0.070 rows=3 loops=1)
+[pgvector-load] plan                 Buffers: shared hit=2
+[pgvector-load] plan   Planning:
+[pgvector-load] plan     Buffers: shared hit=50
+[pgvector-load] plan   Planning Time: 0.599 ms
+[pgvector-load] plan   Execution Time: 0.353 ms
+[pgvector-load] corpus label=seed (V4/V6) rows=3
+[pgvector-load] result label=seed (V4/V6) concurrency=20 n=1000 throughput=953/s endToEnd p50=18,03ms p95=36,00ms p99=46,88ms max=59,97ms | jdbcService p50=3,32ms p95=8,06ms p99=10,64ms | hikari maxActive=4 maxPending=0
+[pgvector-load] seeded rows=1000 insert=0,7s hnswBuild=0,7s
+[pgvector-load] storage heapPages=502 heap=4016 kB toast=320 kB hnsw=4024 kB embeddingStorage=p
+[pgvector-load] plan label=synthetic 1000 hnswIndexUsed=false
+[pgvector-load] plan   Limit  (cost=544.63..544.64 rows=4 width=111) (actual time=11.211..11.215 rows=4 loops=1)
+[pgvector-load] plan     Buffers: shared hit=502
+[pgvector-load] plan     ->  Sort  (cost=544.63..547.13 rows=1003 width=111) (actual time=11.209..11.211 rows=4 loops=1)
+[pgvector-load] plan           Sort Key: ((embedding <=> '[768-dim query vector elided]'::vector))
+[pgvector-load] plan           Sort Method: top-N heapsort  Memory: 37kB
+[pgvector-load] plan           Buffers: shared hit=502
+[pgvector-load] plan           ->  Seq Scan on evidence_fragments  (cost=0.00..529.58 rows=1003 width=111) (actual time=0.023..10.380 rows=1003 loops=1)
+[pgvector-load] plan                 Buffers: shared hit=502
+[pgvector-load] plan   Planning:
+[pgvector-load] plan     Buffers: shared hit=18
+[pgvector-load] plan   Planning Time: 0.277 ms
+[pgvector-load] plan   Execution Time: 11.250 ms
+[pgvector-load] corpus label=synthetic 1000 rows=1003
+[pgvector-load] result label=synthetic 1000 concurrency=20 n=1000 throughput=236/s endToEnd p50=75,64ms p95=145,74ms p99=191,59ms max=215,53ms | jdbcService p50=15,36ms p95=29,91ms p99=41,45ms | hikari maxActive=4 maxPending=0
+[pgvector-load] seeded rows=1500 insert=0,6s hnswBuild=1,2s
+[pgvector-load] storage heapPages=752 heap=6016 kB toast=480 kB hnsw=6024 kB embeddingStorage=p
+[pgvector-load] plan label=synthetic 1500 hnswIndexUsed=false
+[pgvector-load] plan   Limit  (cost=815.88..815.89 rows=4 width=111) (actual time=13.791..13.795 rows=4 loops=1)
+[pgvector-load] plan     Buffers: shared hit=752
+[pgvector-load] plan     ->  Sort  (cost=815.88..819.63 rows=1503 width=111) (actual time=13.790..13.791 rows=4 loops=1)
+[pgvector-load] plan           Sort Key: ((embedding <=> '[768-dim query vector elided]'::vector))
+[pgvector-load] plan           Sort Method: top-N heapsort  Memory: 37kB
+[pgvector-load] plan           Buffers: shared hit=752
+[pgvector-load] plan           ->  Seq Scan on evidence_fragments  (cost=0.00..793.33 rows=1503 width=111) (actual time=0.023..12.821 rows=1503 loops=1)
+[pgvector-load] plan                 Buffers: shared hit=752
+[pgvector-load] plan   Planning:
+[pgvector-load] plan     Buffers: shared hit=19
+[pgvector-load] plan   Planning Time: 0.273 ms
+[pgvector-load] plan   Execution Time: 13.828 ms
+[pgvector-load] corpus label=synthetic 1500 rows=1503
+[pgvector-load] result label=synthetic 1500 concurrency=20 n=1000 throughput=213/s endToEnd p50=88,13ms p95=132,06ms p99=149,48ms max=162,83ms | jdbcService p50=17,13ms p95=27,36ms p99=30,58ms | hikari maxActive=4 maxPending=0
+[pgvector-load] seeded rows=1800 insert=0,6s hnswBuild=1,9s
+[pgvector-load] storage heapPages=902 heap=7216 kB toast=576 kB hnsw=7224 kB embeddingStorage=p
+[pgvector-load] plan label=synthetic 1800 hnswIndexUsed=true
+[pgvector-load] plan   Limit  (cost=880.73..894.93 rows=4 width=111) (actual time=1.659..1.709 rows=4 loops=1)
+[pgvector-load] plan     Buffers: shared hit=851
+[pgvector-load] plan     ->  Index Scan using idx_evidence_fragments_embedding on evidence_fragments  (cost=880.73..7283.10 rows=1803 width=111) (actual time=1.657..1.705 rows=4 loops=1)
+[pgvector-load] plan           Order By: (embedding <=> '[768-dim query vector elided]'::vector)
+[pgvector-load] plan           Buffers: shared hit=851
+[pgvector-load] plan   Planning:
+[pgvector-load] plan     Buffers: shared hit=17
+[pgvector-load] plan   Planning Time: 0.274 ms
+[pgvector-load] plan   Execution Time: 1.741 ms
+[pgvector-load] corpus label=synthetic 1800 rows=1803
+[pgvector-load] result label=synthetic 1800 concurrency=20 n=1000 throughput=631/s endToEnd p50=30,32ms p95=45,82ms p99=57,62ms max=65,78ms | jdbcService p50=5,73ms p95=10,48ms p99=13,06ms | hikari maxActive=4 maxPending=0
+[pgvector-load] seeded rows=2000 insert=0,7s hnswBuild=1,6s
+[pgvector-load] storage heapPages=1002 heap=8016 kB toast=640 kB hnsw=8024 kB embeddingStorage=p
+[pgvector-load] plan label=synthetic 2000 hnswIndexUsed=true
+[pgvector-load] plan   Limit  (cost=892.03..906.41 rows=4 width=111) (actual time=1.270..1.338 rows=4 loops=1)
+[pgvector-load] plan     Buffers: shared hit=892
+[pgvector-load] plan     ->  Index Scan using idx_evidence_fragments_embedding on evidence_fragments  (cost=892.03..8090.10 rows=2003 width=111) (actual time=1.269..1.335 rows=4 loops=1)
+[pgvector-load] plan           Order By: (embedding <=> '[768-dim query vector elided]'::vector)
+[pgvector-load] plan           Buffers: shared hit=892
+[pgvector-load] plan   Planning:
+[pgvector-load] plan     Buffers: shared hit=16
+[pgvector-load] plan   Planning Time: 0.237 ms
+[pgvector-load] plan   Execution Time: 1.367 ms
+[pgvector-load] corpus label=synthetic 2000 rows=2003
+[pgvector-load] result label=synthetic 2000 concurrency=20 n=1000 throughput=826/s endToEnd p50=23,61ms p95=32,74ms p99=37,24ms max=41,57ms | jdbcService p50=4,59ms p95=6,29ms p99=8,38ms | hikari maxActive=4 maxPending=0
+[pgvector-load] seeded rows=10000 insert=3,7s hnswBuild=6,4s
+[pgvector-load] storage heapPages=5002 heap=39 MB toast=3184 kB hnsw=39 MB embeddingStorage=p
+[pgvector-load] plan label=synthetic 10000 hnswIndexUsed=true
+[pgvector-load] plan   Limit  (cost=1097.99..1113.69 rows=4 width=111) (actual time=1.944..1.975 rows=4 loops=1)
+[pgvector-load] plan     Buffers: shared hit=1173
+[pgvector-load] plan     ->  Index Scan using idx_evidence_fragments_embedding on evidence_fragments  (cost=1097.99..40370.10 rows=10003 width=111) (actual time=1.943..1.973 rows=4 loops=1)
+[pgvector-load] plan           Order By: (embedding <=> '[768-dim query vector elided]'::vector)
+[pgvector-load] plan           Buffers: shared hit=1173
+[pgvector-load] plan   Planning:
+[pgvector-load] plan     Buffers: shared hit=16
+[pgvector-load] plan   Planning Time: 0.266 ms
+[pgvector-load] plan   Execution Time: 2.008 ms
+[pgvector-load] corpus label=synthetic 10000 rows=10003
+[pgvector-load] result label=synthetic 10000 concurrency=20 n=1000 throughput=524/s endToEnd p50=36,09ms p95=53,94ms p99=59,53ms max=65,65ms | jdbcService p50=6,89ms p95=12,11ms p99=14,66ms | hikari maxActive=4 maxPending=0
+[pgvector-load] result label=synthetic 10000 concurrency=4 n=200 throughput=424/s endToEnd p50=8,09ms p95=16,02ms p99=19,31ms max=26,11ms | jdbcService p50=7,27ms p95=11,50ms p99=14,11ms | hikari maxActive=4 maxPending=0
+[pgvector-load] result label=synthetic 10000 concurrency=50 n=200 throughput=390/s endToEnd p50=119,42ms p95=181,18ms p99=192,52ms max=201,75ms | jdbcService p50=8,22ms p95=20,80ms p99=27,87ms | hikari maxActive=4 maxPending=0
+[pgvector-load] result label=synthetic 10000 concurrency=100 n=200 throughput=458/s endToEnd p50=201,74ms p95=257,87ms p99=269,55ms max=273,11ms | jdbcService p50=7,31ms p95=18,13ms p99=22,67ms | hikari maxActive=4 maxPending=0
+[pgvector-load] plan label=synthetic 10000, enable_seqscan=off hnswIndexUsed=true
+[pgvector-load] plan   Limit  (cost=1097.99..1113.69 rows=4 width=111) (actual time=7.323..7.408 rows=4 loops=1)
+[pgvector-load] plan     Buffers: shared hit=1179
+[pgvector-load] plan     ->  Index Scan using idx_evidence_fragments_embedding on evidence_fragments  (cost=1097.99..40370.10 rows=10003 width=111) (actual time=7.321..7.404 rows=4 loops=1)
+[pgvector-load] plan           Order By: (embedding <=> '[768-dim query vector elided]'::vector)
+[pgvector-load] plan           Buffers: shared hit=1179
+[pgvector-load] plan   Planning:
+[pgvector-load] plan     Buffers: shared hit=203
+[pgvector-load] plan   Planning Time: 2.861 ms
+[pgvector-load] plan   Execution Time: 7.544 ms
+[pgvector-load] result label=synthetic 10000, enable_seqscan=off concurrency=20 n=1000 throughput=612/s endToEnd p50=29,05ms p95=57,80ms p99=76,29ms max=90,20ms | jdbcService p50=5,59ms p95=11,54ms p99=17,79ms | hikari maxActive=4 maxPending=0
+[pgvector-load] saturation submitted=600 accepted=400 rejected=200 firstRejectedIndex=400 rejectLatency p50=0,032ms max=23,394ms acceptedCompleted=400 acceptedLatency p50=383,2ms p95=713,9ms max=761,5ms
+[pgvector-load] saturation message=Task capacity of bounded elastic scheduler reached while scheduling 1 tasks (101/100)
