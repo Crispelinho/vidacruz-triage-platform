@@ -280,6 +280,32 @@
         { "refId": "A", "expr": "sum(increase(triage_patients_escalated_total[1m]))", "legendFormat": "escalated" },
         { "refId": "B", "expr": "sum(increase(triage_alerts_acknowledged_total[1m]))", "legendFormat": "acknowledged" }
       ]
+    },
+    {
+      "type": "timeseries",
+      "title": "pgvector JDBC scheduler: queue and threads",
+      "description": "ADR-04. Retrievals waiting for one of the bounded scheduler threads, and the threads in use. The queue cap is per thread: total capacity is threads x queued-task-cap. Hikari pending stays at 0 even under saturation, because the scheduler limits concurrent JDBC calls below the pool size; read saturation here.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 80 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "expr": "max by (application) (pgvector_jdbc_scheduler_queued)", "legendFormat": "{{application}} queued" },
+        { "refId": "B", "expr": "max by (application) (pgvector_jdbc_scheduler_threads)", "legendFormat": "{{application}} threads" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "pgvector retrieval saturation (per minute)",
+      "description": "ADR-04. Rejected tasks counts every refusal of the pgvector JDBC scheduler, whatever the endpoint (POST /asistente/consulta, GET /clinical/corpus/retrieve, ingestion). The second series counts only consultations (POST /asistente/consulta) that ended in 503 RETRIEVAL_SATURATED; a saturated /clinical/corpus/retrieve also answers 503 but is not in that series. Any non-zero value means callers were turned away.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 80 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
+      "targets": [
+        { "refId": "A", "expr": "sum by (application) (increase(pgvector_jdbc_scheduler_rejected_total[1m]))", "legendFormat": "{{application}} rejected tasks" },
+        { "refId": "B", "expr": "sum by (application) (increase(assistant_answers_total{outcome=\"retrieval_saturated\"}[1m]))", "legendFormat": "{{application}} consultations answered 503 RETRIEVAL_SATURATED" }
+      ]
     }
   ]
 }
