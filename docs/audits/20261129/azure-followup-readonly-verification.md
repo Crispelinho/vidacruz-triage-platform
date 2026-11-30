@@ -57,6 +57,6 @@ All five application pods (`triage-service` ×2, `clinical-assistant-service` ×
 
 - A longer soak and a sampled `pg_stat_activity` series through a rolling update.
 - Positive public-route checks with a valid key, if the owner performs them and records status codes only.
-- Shared Jaeger trace, R-06 functional rerun, full runtime spike, live OpenCode coverage and the `environment: azure` protection gap.
+- Shared Jaeger trace, R-06 functional rerun, full runtime spike and live OpenCode coverage. The `environment: azure` absence was resolved on 2026-11-30 ([verification](../20261130/azure-environment-protection-verification.md)); required reviewers and repository-level secret cleanup remain.
 - Node-memory headroom decision; issue #241 remains open for deferred billing verification.
 - Nothing here closes a gate or authorizes promotion. ADR-05 and ADR-11 remain `Proposed`; `main` is untouched.
