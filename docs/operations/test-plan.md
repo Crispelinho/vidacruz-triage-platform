@@ -6,7 +6,7 @@
 
 Verificar que la plataforma cumple los requisitos funcionales y no funcionales del enunciado, tanto en el entorno local reproducible como en el despliegue público de Azure. Cubre los seis niveles de prueba: unidad, integración, verificación de configuración, E2E con Docker Compose, E2E en Kubernetes local y verificación en vivo sobre Azure (API, Kafka, PostgreSQL y gateway).
 
-Queda fuera de alcance: medición de coste real del proveedor LLM, spike de ejecución completo con llamadas reales, rotación/escaneo de secretos e imágenes, y traza compartida en Jaeger dentro de Azure (no hay Jaeger desplegado allí).
+Queda fuera de alcance: medición de coste real del proveedor LLM, spike de ejecución completo con llamadas reales y rotación/escaneo de secretos e imágenes. La traza compartida en Jaeger dentro de Azure no estaba en el alcance original, pero quedó evidenciada después (PR #271: 1 traza / 7 spans / 2 servicios en `52b9a6f`; 42 spans en `8dd0bab`).
 
 ## 2. Documentos de referencia
 
@@ -81,7 +81,7 @@ Queda fuera de alcance: medición de coste real del proveedor LLM, spike de ejec
 | NFR-13 | Manifiestos Kubernetes con probes, ConfigMap y Secret | Ejecutado | Workflow `k8s-manifests.yml` |
 | NFR-14 | Destino Azure AKS | Ejecutado | Rerun limpio de `provision.ps1` + `deploy.yml` |
 | NFR-15 | LLM mocable en pruebas | Ejecutado | Suites unitarias del Asistente |
-| NFR-16 | Trazas OpenTelemetry | Local completo; Azure parcial | Jaeger local con spans de ambos servicios; en Azure solo `traceparent` outbox→Kafka |
+| NFR-16 | Trazas OpenTelemetry | Ejecutado | Jaeger local con spans de ambos servicios; en Azure, traza compartida verificada en PR #271 (7 spans) y en `8dd0bab` (42 spans) |
 | NFR-17 | Testcontainers para PostgreSQL y Kafka | Ejecutado | Integraciones Gradle |
 | NFR-18 | Commits progresivos | Ejecutado | Historial del repositorio |
 | NFR-19 | Etiquetas de baja cardinalidad | Ejecutado por revisión | Revisión de métricas y NFR-07 |
@@ -170,7 +170,7 @@ Los reportes se sanitizan antes de commitear: sin valores de API key, contraseñ
 
 ## 10. Limitaciones y deuda conocida
 
-1. No hay Jaeger en Azure: la traza compartida entre servicios solo se verificó en local.
+1. Jaeger sí está desplegado en AKS y la traza compartida entre servicios quedó verificada en Azure (PR #271: 7 spans; 42 spans en `8dd0bab`); la afirmación de que solo estaba en local quedó obsoleta.
 2. El firewall de PostgreSQL solo admite la IP de salida fija de AKS (`infra/azure/main.bicep:261-268`); la verificación row-level se hace desde un pod dentro del clúster, no desde la estación de trabajo.
 3. El harness canónico `scripts/verify-local-k8s.ps1` ya incorpora las correcciones de robustez (fixtures en español, `correlationId` desde el cuerpo JSON, reintento del outbox, 600 mensajes de Kafka, timeout de 150 s y salida natural de `curl` para el SSE); `scripts/verify-local-k8s-e2e.ps1` se conserva como alias histórico.
 4. Tres respuestas `503` transitorias del proveedor en la sonda PROTO-003 del 6,5 % se gestionaron con reintento acotado; quedaron registradas, no ocultas.
