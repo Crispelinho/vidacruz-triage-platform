@@ -1,6 +1,6 @@
 # ADR-04: Vector store and JDBC isolation for the Clinical Assistant
 
-- **Status:** Proposed. Not accepted. Option A is the proposed route. Implementation note (2026-11-27): the active adapter is `PgvectorVectorStoreAdapter` over the repository's own `VectorRepository` with `JdbcClient`, Flyway owns the schema (V3/V4/V6) and TST-RXN passed; reconciling that implementation with Option A requires a decision, so this ADR is not promoted.
+- **Status:** Proposed. Not accepted. Option A is the proposed route. Implementation note (2026-11-27): the active adapter is `PgvectorVectorStoreAdapter` over the repository's own `VectorRepository` with `JdbcClient`, Flyway owns the schema (V3/V4/V6) and TST-RXN passed; reconciling that implementation with Option A requires a decision, so this ADR is not promoted. Load note (2026-11-29): the load gate was measured and is not met at 10,000 fragments; see [Verification](#verification) and [pgvector-load.md](../audits/20261129/pgvector-load.md).
 - **Date:** 2026-11-25
 - **Deciders:** developer (pending)
 - **Scope:** C-06 retrieval path of `POST /asistente/consulta`. This ADR chooses the vector store access model and how the blocking JDBC call is isolated. It does not choose the LLM or embedding provider (ADR-05), and it does not define the relevance gate or citation validation (RN-05, R-10, C-06).
@@ -58,4 +58,17 @@ At the time of this proposal the schema owner was undecided: Flyway under TC-12 
 - **TST-RXN negative:** if the pinned API is synchronous, a direct `VectorStore` call from a reactor thread fails the test.
 - **TST-RAG retrieval subset:** real pgvector in a Testcontainers PostgreSQL database returns the expected chunks for PROTO-001 and PROTO-002 (NFR-17); citation validation itself stays in C-06.
 - **Load evidence:** the bounded queue and separate JDBC pool are measured against the proposed threshold p95 < 200 ms at 20 concurrent retrievals, to be confirmed in T-14; saturation fails fast and is visible in metrics.
+  - **Measured 2026-11-29** ([pgvector-load.md](../audits/20261129/pgvector-load.md), `./gradlew loadTest`, local Testcontainers, scheduler 4/100, Hikari 5). The gate is **not met**; the status is unchanged.
+  - p95 at 20 concurrent retrievals:
+
+    | Corpus | p95 | Result |
+    |---|---|---|
+    | Seed (3 rows) | 47.1 ms | pass |
+    | 1,003 rows, HNSW index used | 41.2 ms | pass |
+    | 10,003 rows | 3,482.6 ms | **fail** |
+
+  - At 10,003 rows the planner picks a sequential scan over the TOASTed vectors instead of the HNSW index. With the index forced (diagnostic only), p95 is 40.6 ms.
+  - Overload fails fast with `RejectedExecutionException`, but `queued-task-cap` applies **per thread**. Up to 404 retrievals are accepted before the first rejection, not 104.
+  - Saturation is not visible in metrics: there is no scheduler metric, and `hikaricp_connections_pending` stays at 0.
+  - The JDBC pool is 5 (`JdbcConfiguration`), thread cap + 1. The measured peak was 4 active connections and 0 waiting.
 - The evidence belongs in the `assistant-vector-store-isolation` change of `implementation-roadmap.md` (T-14, T-15).
