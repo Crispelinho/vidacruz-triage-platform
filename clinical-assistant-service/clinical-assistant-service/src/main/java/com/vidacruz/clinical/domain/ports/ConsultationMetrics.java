@@ -17,4 +17,7 @@ public interface ConsultationMetrics {
 
 	/** The answer could not be produced and the API returned the degraded-mode 503. */
 	void unavailable();
+
+	/** Retrieval was refused because the vector store's bounded scheduler was full; the API returned a 503. */
+	void retrievalSaturated();
 }

@@ -1,6 +1,9 @@
 # ADR-04: Vector store and JDBC isolation for the Clinical Assistant
 
-- **Status:** Proposed. Not accepted. Option A is the proposed route. Implementation note (2026-11-27): the active adapter is `PgvectorVectorStoreAdapter` over the repository's own `VectorRepository` with `JdbcClient`, Flyway owns the schema (V3/V4/V6) and TST-RXN passed; reconciling that implementation with Option A requires a decision, so this ADR is not promoted.
+- **Status:** Proposed. Not accepted. Option A is the proposed route. Implementation note (2026-11-27): the active adapter is `PgvectorVectorStoreAdapter` over the repository's own `VectorRepository` with `JdbcClient`, Flyway owns the schema (V3/V4/V6) and TST-RXN passed; reconciling that implementation with Option A requires a decision, so this ADR is not promoted. Load note (2026-11-30):
+  - The p95 latency gate is met for every measured corpus size, from 3 to 10,000 fragments. Two changes got it there: V7 stores the vectors inline, and the nearest-neighbour query computes its projection only on the `LIMIT` rows.
+  - Saturation returns a 503 `RETRIEVAL_SATURATED` and is visible in the `pgvector.jdbc.scheduler.*` metrics.
+  - The queue is capped at 25 tasks per thread, 104 in total. See [Verification](#verification) and [pgvector-load.md](../audits/20261129/pgvector-load.md).
 - **Date:** 2026-11-25
 - **Deciders:** developer (pending)
 - **Scope:** C-06 retrieval path of `POST /asistente/consulta`. This ADR chooses the vector store access model and how the blocking JDBC call is isolated. It does not choose the LLM or embedding provider (ADR-05), and it does not define the relevance gate or citation validation (RN-05, R-10, C-06).
@@ -58,4 +61,31 @@ At the time of this proposal the schema owner was undecided: Flyway under TC-12 
 - **TST-RXN negative:** if the pinned API is synchronous, a direct `VectorStore` call from a reactor thread fails the test.
 - **TST-RAG retrieval subset:** real pgvector in a Testcontainers PostgreSQL database returns the expected chunks for PROTO-001 and PROTO-002 (NFR-17); citation validation itself stays in C-06.
 - **Load evidence:** the bounded queue and separate JDBC pool are measured against the proposed threshold p95 < 200 ms at 20 concurrent retrievals, to be confirmed in T-14; saturation fails fast and is visible in metrics.
+  - **Measured 2026-11-29/30** with `./gradlew loadTest` (local Testcontainers, scheduler 4 threads with 25 queued per thread, Hikari 5). Details are in [pgvector-load.md](../audits/20261129/pgvector-load.md).
+    - The latency and saturation gates are met.
+    - The status is unchanged.
+  - p95 at 20 concurrent retrievals, after `V7__inline_embedding_storage.sql` and the query rewrite:
+
+    | Corpus | p95 | Plan |
+    |---|---|---|
+    | Seed (3 rows) | 70.2 ms | seq scan |
+    | 1,003 rows | 83.3 ms | seq scan |
+    | 1,503 rows | 62.9 ms | seq scan |
+    | 1,803 rows | 43.0 ms | HNSW index |
+    | 2,003 rows | 42.9 ms | HNSW index |
+    | 10,003 rows | 48.2 ms | HNSW index |
+
+  - Before V7, the 10,003-row corpus failed with p95 3,482.6 ms. The vectors were TOASTed, so the planner underestimated the cost of a sequential scan and skipped the index. V7 sets `embedding` to `STORAGE PLAIN`.
+  - F-1b: below about 1,800 rows the planner picks a sequential scan. The old statement cast every row's vector to text and computed its score before keeping the top 4, so p95 at 1,503 rows was 132–229 ms and failed in one run.
+    - `VectorRepository.NEAREST_SQL` now orders and limits in a subquery and projects only the rows kept.
+    - Same-run A/B at 1,503 rows: p95 went from 210 / 254 ms to 66 / 60 ms, and a single query from 30.1 to 3.5 ms.
+    - The 10,000-row index path did not regress.
+  - `queued-task-cap` applies **per thread**. It was lowered from 100 to **25** (owner decision, 2026-11-30, after checking that ingestion holds at most one task at a time), so total capacity is 4 + 4 × 25 = 104.
+    - Measured: 100 queued, 200 rejected from submission #101, rejection in 0.04 ms, accepted tasks waited at most 207 ms.
+    - Thread balancing is best effort, so a burst can be refused slightly below 104. One run had 1 rejection at 100 concurrent.
+  - A rejected retrieval returns **503 `RETRIEVAL_SATURATED`**, through `RetrievalCapacityExceededException`, and counts as `assistant.answers{outcome="retrieval_saturated"}`. This applies on the vector search and on the document-title lookup of the retrieval path.
+  - The scheduler exposes `pgvector.jdbc.scheduler.queued`, `.threads` and `.rejected`, covering both JDBC adapters. In the saturation scenario they read 100, 4 and +200.
+  - A live Compose run with real HTTP load confirmed the saturation in Prometheus and Grafana, and the `PgvectorSchedulerBacklog` and `PgvectorRetrievalSaturated` alerts fired. See [pgvector-saturation-grafana.md](../audits/20261130/pgvector-saturation-grafana.md) (PR #264).
+  - `hikaricp_connections_pending` stays at 0, so the pool alone could not show this saturation.
+  - The JDBC pool is 5 (`JdbcConfiguration`), thread cap + 1. The measured peak was 4 active connections and 0 waiting.
 - The evidence belongs in the `assistant-vector-store-isolation` change of `implementation-roadmap.md` (T-14, T-15).

@@ -22,26 +22,35 @@ public class JdbcClinicalDocumentAdapter implements ClinicalDocumentRepository {
 
 	private final JdbcClient jdbc;
 
-	private final Scheduler jdbcScheduler;
+	private final BoundedJdbcCalls calls;
 
 	public JdbcClinicalDocumentAdapter(JdbcClient jdbc, Scheduler jdbcScheduler) {
+		this(jdbc, jdbcScheduler, BoundedJdbcCalls.NO_LISTENER);
+	}
+
+	/**
+	 * @param rejectionListener notified on every scheduler rejection, as for the pgvector adapter. {@link #findTitles}
+	 *                          is on the retrieval path ({@code RagRetrievalService}), so its rejection also becomes a
+	 *                          {@code RetrievalCapacityExceededException}; the ingestion calls keep the raw exception.
+	 */
+	public JdbcClinicalDocumentAdapter(JdbcClient jdbc, Scheduler jdbcScheduler, Runnable rejectionListener) {
 		this.jdbc = jdbc;
-		this.jdbcScheduler = jdbcScheduler;
+		this.calls = new BoundedJdbcCalls(jdbcScheduler, rejectionListener);
 	}
 
 	@Override
 	public Mono<IngestedDocument> findById(UUID id) {
-		return Mono.fromCallable(() -> jdbc.sql("SELECT id, title, chunks_count FROM clinical_documents WHERE id = :id")
+		return calls.call(() -> jdbc.sql("SELECT id, title, chunks_count FROM clinical_documents WHERE id = :id")
 				.param("id", id)
 				.query((rs, rowNum) -> new IngestedDocument(rs.getObject("id", UUID.class), rs.getString("title"),
 						rs.getInt("chunks_count")))
 				.optional()
-				.orElse(null)).subscribeOn(jdbcScheduler);
+				.orElse(null));
 	}
 
 	@Override
 	public Mono<IngestedDocument> saveIfAbsent(IngestedDocument document, String content) {
-		return Mono.fromCallable(() -> {
+		return calls.call(() -> {
 			jdbc.sql("""
 					INSERT INTO clinical_documents (id, title, content, chunks_count)
 					VALUES (:id, :title, :content, :chunksCount)
@@ -53,7 +62,7 @@ public class JdbcClinicalDocumentAdapter implements ClinicalDocumentRepository {
 					.param("chunksCount", document.chunksCount())
 					.update();
 			return document;
-		}).subscribeOn(jdbcScheduler);
+		});
 	}
 
 	@Override
@@ -61,7 +70,7 @@ public class JdbcClinicalDocumentAdapter implements ClinicalDocumentRepository {
 		if (ids.isEmpty()) {
 			return Mono.just(Map.of());
 		}
-		return Mono.fromCallable(() -> {
+		return calls.retrieval(() -> {
 			Map<UUID, String> titles = new HashMap<>();
 			jdbc.sql("SELECT id, title FROM clinical_documents WHERE id IN (:ids)")
 					.param("ids", ids)
@@ -71,7 +80,7 @@ public class JdbcClinicalDocumentAdapter implements ClinicalDocumentRepository {
 					})
 					.list();
 			return titles;
-		}).subscribeOn(jdbcScheduler);
+		});
 	}
 
 }
