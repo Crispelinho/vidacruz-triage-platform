@@ -17,7 +17,7 @@ Measured from inside the cluster after deploy run #17 at `01b8cbc`, with the cap
 | First query | 50 | 31 | 1 | 22 | 8 |
 | State breakdown query (includes the measurement session itself) | 50 | 32 | 1 | 23 | 8 |
 
-Interpretation: the 8 `NULL` rows are PostgreSQL background workers, not application connections. Excluding those and the measurement session, roughly 23 application connections were open at the time, against 50 configured slots and a ~45 non-superuser budget. That is consistent with the pool caps introduced by commit `9b66b1c` (triage R2DBC 5; clinical R2DBC 5 + Hikari 5). It does **not** prove the peak during a rolling update, because the sample is a point-in-time reading, not a time series.
+Interpretation: the 8 `NULL` rows are PostgreSQL background workers, not application connections. Excluding those and the measurement session, roughly 23 application connections were open at the time, against 50 configured slots. A later check reported in PR #256 measured `superuser_reserved_connections = 10`, leaving 40 slots for non-superuser roles; the earlier `~45` figure in this record was an assumption, not a measurement. With the pool caps from commit `9b66b1c` (triage R2DBC 5; clinical R2DBC 5 + Hikari 5), three pods per service during a `maxSurge: 1` rollout can demand up to 45 connections, above that 40-slot budget, while two pods per service with `maxSurge: 0` demand about 30 and fit. This record still does **not** prove the peak during a rolling update, because the sample is a point-in-time reading, not a time series.
 
 ## 2. Node memory and the `FailedScheduling` events
 
