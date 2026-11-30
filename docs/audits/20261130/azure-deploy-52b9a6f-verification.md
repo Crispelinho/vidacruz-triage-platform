@@ -6,7 +6,7 @@ Read-only verification after the owner announced a deployment start. Only counts
 
 The AKS cluster was recreated: `az aks list` reports `vidacruz-aks` in `vidacruz-rg` with `provisioningState=Succeeded` and FQDN `vidacruz-aks-wgw787gx.hcp.northcentralus.azmk8s.io`. The old endpoint `vidacruz-aks-dt1xu2te` no longer resolves.
 
-**Deploy provenance is not established from GitHub Actions.** Both deployments carry the ACR image tag `52b9a6fd2965b9b06c16fb7c64d9348b69a3f670`, which matches the current `develop` head `52b9a6f`, but no new `deploy` workflow run or Azure deployment record was visible at check time: the last recorded successful run remains `46324034190` at `01b8cbc` (2026-11-29T23:34:17Z). The owner must supply the run ID if this deployment came from a workflow.
+**Deploy provenance:** [deploy run 46406069004](https://github.com/Crispelinho/vidacruz-triage-platform/actions/runs/46406069004) started at 2026-11-30T11:05:51Z on `52b9a6f` and completed `success` at 11:10:22Z. Both deployments carry the ACR image tag `52b9a6fd2965b9b06c16fb7c64d9348b69a3f670`, which matches that commit. Earlier checks in this verification did not see the run yet; the rollout observed below started shortly after the run completed. The previous successful deploy remains `46324034190` at `01b8cbc`.
 
 ## Rollout result
 
@@ -60,5 +60,5 @@ Positive checks with a valid key were **not** made, because that would require r
 ## Status impact
 
 - This is post-deploy evidence for `52b9a6f`, not promotion. `origin/main` remains `38d9d77`; ADR-05 and ADR-11 stay `Proposed`.
-- Still open: deploy-run provenance, a longer soak and a sampled peak-connection series through a rollout, positive keyed route checks if the owner performs them, a shared trace, the full runtime spike and live OpenCode coverage, and billing verification in issue #241.
+- Still open: a longer soak and a sampled peak-connection series through a rollout, positive keyed route checks if the owner performs them, a shared trace, the full runtime spike and live OpenCode coverage, and billing verification in issue #241.
 - No gate is closed by this record and no release branch is authorized yet.
