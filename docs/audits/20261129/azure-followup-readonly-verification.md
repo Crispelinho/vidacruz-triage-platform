@@ -60,3 +60,7 @@ All five application pods (`triage-service` ×2, `clinical-assistant-service` ×
 - Shared Jaeger trace, R-06 functional rerun, full runtime spike and live OpenCode coverage. The `environment: azure` absence was resolved on 2026-11-30 ([verification](../20261130/azure-environment-protection-verification.md)); required reviewers and repository-level secret cleanup remain.
 - Node-memory headroom decision; issue #241 remains open for deferred billing verification.
 - Nothing here closes a gate or authorizes promotion. ADR-05 and ADR-11 remain `Proposed`; `main` is untouched.
+
+## Update at 2026-11-30T13:38Z
+
+This "Still open" list is the 2026-11-30T00:11Z snapshot. Later evidence closed the shared trace (PR #271: 1 trace / 7 spans / 2 services), the required-reviewer part of the environment gap, the deploy of the current `develop` tip (run `46428904385` at `8dd0bab`) and the temporary verification artifacts (only the 8 baseline NetworkPolicies remain; no `vidacruz-psql-verify` pod). The longer soak, sampled peak connections, positive keyed route checks, billing verification, repository-level secret copies and promotion remain open. See [requirements reconciliation](../20261130/requirements-reconciliation.md).
