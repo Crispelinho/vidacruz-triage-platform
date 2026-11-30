@@ -49,6 +49,7 @@ import io.micrometer.observation.ObservationRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import com.vidacruz.clinical.infrastructure.adapters.SpringAIChatAdapter;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
+import com.vidacruz.clinical.infrastructure.metrics.PgvectorSchedulerMetrics;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -87,8 +88,16 @@ class RAGConfiguration {
 
 	@ConditionalOnProperty(name = "clinical.vector-store.mode", havingValue = "pgvector", matchIfMissing = true)
 	@Bean
-	VectorStore pgvectorVectorStoreAdapter(VectorRepository evidenceVectorRepository, Scheduler pgvectorJdbcScheduler) {
-		return new PgvectorVectorStoreAdapter(evidenceVectorRepository, pgvectorJdbcScheduler);
+	PgvectorSchedulerMetrics pgvectorSchedulerMetrics(Scheduler pgvectorJdbcScheduler, MeterRegistry meterRegistry) {
+		return new PgvectorSchedulerMetrics(pgvectorJdbcScheduler, meterRegistry);
+	}
+
+	@ConditionalOnProperty(name = "clinical.vector-store.mode", havingValue = "pgvector", matchIfMissing = true)
+	@Bean
+	VectorStore pgvectorVectorStoreAdapter(VectorRepository evidenceVectorRepository, Scheduler pgvectorJdbcScheduler,
+			PgvectorSchedulerMetrics pgvectorSchedulerMetrics) {
+		return new PgvectorVectorStoreAdapter(evidenceVectorRepository, pgvectorJdbcScheduler,
+				pgvectorSchedulerMetrics::rejected);
 	}
 
 	@ConditionalOnProperty(name = "clinical.vector-store.mode", havingValue = "pgvector", matchIfMissing = true)

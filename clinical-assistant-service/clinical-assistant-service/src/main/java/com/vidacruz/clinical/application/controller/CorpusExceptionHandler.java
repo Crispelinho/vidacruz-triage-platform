@@ -12,6 +12,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import com.vidacruz.clinical.application.dto.ErrorResponseDTO;
 import com.vidacruz.clinical.domain.exceptions.InvalidCorpusRequestException;
+import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 
 /** Maps corpus validation failures to the standard error body. Messages never include document or query text. */
 @RestControllerAdvice(assignableTypes = CorpusController.class)
@@ -22,6 +23,19 @@ public class CorpusExceptionHandler {
 		String correlationId = CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(RAGExceptionHandler.CORRELATION_HEADER));
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 				.body(new ErrorResponseDTO("INVALID_REQUEST", ex.getMessage(), correlationId));
+	}
+
+	/**
+	 * ADR-04: same 503 as the consultation endpoint. Not a consultation outcome, so only the scheduler's own
+	 * {@code pgvector.jdbc.scheduler.rejected} counter records it.
+	 */
+	@ExceptionHandler(RetrievalCapacityExceededException.class)
+	ResponseEntity<ErrorResponseDTO> retrievalSaturated(RetrievalCapacityExceededException ex,
+			ServerWebExchange exchange) {
+		String correlationId = CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(RAGExceptionHandler.CORRELATION_HEADER));
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.body(new ErrorResponseDTO(RAGExceptionHandler.RETRIEVAL_SATURATED_CODE,
+						RAGExceptionHandler.RETRIEVAL_SATURATED_MESSAGE, correlationId));
 	}
 
 }

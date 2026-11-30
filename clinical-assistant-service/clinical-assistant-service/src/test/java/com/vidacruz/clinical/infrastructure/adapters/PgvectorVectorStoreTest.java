@@ -12,12 +12,14 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 import com.vidacruz.clinical.domain.models.EvidenceFragment;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
 
@@ -140,6 +142,49 @@ class PgvectorVectorStoreTest {
 		finally {
 			release.countDown();
 			tiny.dispose();
+		}
+	}
+
+	@Test
+	void saturatedRetrievalIsReportedAndTranslatedToTheDomainException() throws InterruptedException {
+		// One thread and one queue slot: block the thread, fill the slot, then the retrieval must be rejected.
+		Scheduler tiny = Schedulers.newBoundedElastic(1, 1, "pgvector-jdbc-tiny");
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		AtomicInteger rejections = new AtomicInteger();
+		PgvectorVectorStoreAdapter saturable = new PgvectorVectorStoreAdapter(repository, tiny,
+				rejections::incrementAndGet);
+		try {
+			tiny.schedule(() -> {
+				started.countDown();
+				awaitQuietly(release);
+			});
+			assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+			tiny.schedule(() -> {
+			});
+
+			StepVerifier.create(saturable.similaritySearchWithScores(new float[] { 0.1f, 0.2f }, 4))
+					.expectErrorSatisfies(error -> assertThat(error)
+							.isInstanceOf(RetrievalCapacityExceededException.class)
+							.hasCauseInstanceOf(RejectedExecutionException.class))
+					.verify();
+			StepVerifier.create(saturable.similaritySearch(new float[] { 0.1f, 0.2f }, 4))
+					.expectError(RetrievalCapacityExceededException.class)
+					.verify();
+			assertThat(rejections).hasValue(2);
+		}
+		finally {
+			release.countDown();
+			tiny.dispose();
+		}
+	}
+
+	private static void awaitQuietly(CountDownLatch latch) {
+		try {
+			latch.await(5, TimeUnit.SECONDS);
+		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
 		}
 	}
 

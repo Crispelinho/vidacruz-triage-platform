@@ -33,12 +33,16 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
+import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 import com.vidacruz.clinical.domain.models.PromptRequest;
 import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
 import com.vidacruz.clinical.infrastructure.adapters.LexicalEmbeddingAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
+import com.vidacruz.clinical.infrastructure.metrics.PgvectorSchedulerMetrics;
 import com.zaxxer.hikari.HikariDataSource;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -112,6 +116,8 @@ class PgvectorRetrievalLoadTest {
 
 	private static PgvectorVectorStoreAdapter store;
 
+	private static SimpleMeterRegistry meters;
+
 	private static JdbcTemplate jdbc;
 
 	private static List<float[]> queries;
@@ -128,7 +134,9 @@ class PgvectorRetrievalLoadTest {
 		jdbc = new JdbcTemplate(dataSource);
 		scheduler = Schedulers.newBoundedElastic(THREAD_CAP, QUEUED_TASK_CAP, "pgvector-jdbc");
 		repository = new TimedVectorRepository(JdbcClient.create(dataSource));
-		store = new PgvectorVectorStoreAdapter(repository, scheduler);
+		meters = new SimpleMeterRegistry();
+		PgvectorSchedulerMetrics schedulerMetrics = new PgvectorSchedulerMetrics(scheduler, meters);
+		store = new PgvectorVectorStoreAdapter(repository, scheduler, schedulerMetrics::rejected);
 
 		LexicalEmbeddingAdapter embeddings = new LexicalEmbeddingAdapter(DIMENSIONS);
 		Random random = new Random(7);
@@ -215,8 +223,10 @@ class PgvectorRetrievalLoadTest {
 	}
 
 	/**
-	 * Past the scheduler's capacity, subscription fails fast with {@link RejectedExecutionException}. Reactor's
-	 * {@code queuedTaskCap} is per backing thread, so the measured capacity is reported rather than assumed.
+	 * Past the scheduler's capacity, subscription fails fast: the adapter translates the
+	 * {@link RejectedExecutionException} to {@link RetrievalCapacityExceededException} (503 at the API) and the
+	 * scheduler metrics count it. Reactor's {@code queuedTaskCap} is per backing thread, so the measured capacity is
+	 * reported rather than assumed.
 	 */
 	@Test
 	@Order(5)
@@ -243,16 +253,24 @@ class PgvectorRetrievalLoadTest {
 			long t0 = System.nanoTime();
 			store.similaritySearchWithScores(queries.get(i % queries.size()), TOP_K).subscribe(
 					result -> acceptedLatency.add(System.nanoTime() - t0), error -> {
-						if (error instanceof RejectedExecutionException) {
+						if (error instanceof RetrievalCapacityExceededException
+								&& error.getCause() instanceof RejectedExecutionException cause) {
 							rejectNanos.add(System.nanoTime() - t0);
 							rejected.incrementAndGet();
 							firstRejectedAt.compareAndSet(-1, index);
-							rejectionMessage.compareAndSet(null, error.getMessage());
+							rejectionMessage.compareAndSet(null, cause.getMessage());
 						}
 						acceptedDone.countDown();
 					}, acceptedDone::countDown);
 		}
 		int accepted = submitted - rejected.get();
+		// F-3: the saturation is now visible in the scheduler metrics while the queue is full.
+		double queuedGauge = meters.get("pgvector.jdbc.scheduler.queued").gauge().value();
+		double threadsGauge = meters.get("pgvector.jdbc.scheduler.threads").gauge().value();
+		double rejectedCounter = meters.get("pgvector.jdbc.scheduler.rejected").counter().count();
+		System.out.printf(LOG + "saturation metrics pgvector.jdbc.scheduler.queued=%.0f "
+				+ "pgvector.jdbc.scheduler.threads=%.0f pgvector.jdbc.scheduler.rejected=%.0f%n", queuedGauge,
+				threadsGauge, rejectedCounter);
 		release.countDown();
 		assertThat(acceptedDone.await(5, TimeUnit.MINUTES)).as("queued retrievals drain").isTrue();
 
@@ -270,6 +288,10 @@ class PgvectorRetrievalLoadTest {
 				.isLessThanOrEqualTo(THREAD_CAP * QUEUED_TASK_CAP);
 		assertThat(acceptedLatency).as("accepted retrievals still complete").hasSize(accepted);
 		assertThat(rejectStats.maxMs()).as("rejection is immediate").isLessThan(50.0);
+		assertThat(queuedGauge).as("queue-depth gauge shows the accepted backlog").isEqualTo(accepted);
+		assertThat(threadsGauge).as("all scheduler threads created").isEqualTo(THREAD_CAP);
+		assertThat(rejectedCounter).as("every rejection is counted").isEqualTo(rejected.get());
+		assertThat(meters.get("pgvector.jdbc.scheduler.queued").gauge().value()).as("queue drained").isZero();
 	}
 
 	private Stats measureCorpus(String label, int syntheticRows) {

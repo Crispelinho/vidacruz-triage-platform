@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.vidacruz.clinical.application.dto.CorpusIngestRequestDTO;
+import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 import com.vidacruz.clinical.domain.models.IngestedDocument;
 import com.vidacruz.clinical.domain.models.RetrievedChunk;
 import com.vidacruz.clinical.domain.services.CorpusIngestionService;
@@ -70,6 +71,20 @@ class CorpusControllerTest {
 				.jsonPath("$[0].source").isEqualTo("PROTO-001")
 				.jsonPath("$[0].embedding").doesNotExist();
 		verify(retrieval).retrieve("crisis", 0.75);
+	}
+
+	@Test
+	void saturatedRetrievalIsA503WithTheRetrievalSaturatedCode() {
+		when(retrieval.retrieve(eq("crisis"), anyDouble())).thenReturn(Mono.error(
+				new RetrievalCapacityExceededException("pgvector retrieval scheduler is saturated", null)));
+
+		client.get().uri("/clinical/corpus/retrieve?query=crisis")
+				.header("X-Correlation-Id", "corr-corpus")
+				.exchange()
+				.expectStatus().isEqualTo(503)
+				.expectBody()
+				.jsonPath("$.code").isEqualTo("RETRIEVAL_SATURATED")
+				.jsonPath("$.correlationId").isEqualTo("corr-corpus");
 	}
 
 	@Test
