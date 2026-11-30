@@ -76,7 +76,7 @@ class PgvectorRetrievalLoadTest {
 
 	private static final int QUEUED_TASK_CAP = 25;
 
-	private static final int POOL_SIZE = 5;
+	private static final int POOL_SIZE = THREAD_CAP + 1;
 
 	private static final int CONCURRENCY = 20;
 
