@@ -1,9 +1,8 @@
 package com.vidacruz.triageservice.application.controller;
 
-import java.util.Map;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -54,13 +53,42 @@ class MalformedRequestHandlingTest {
 				});
 	}
 
+	@Test
+	@DisplayName("a value of the wrong type names the offending field in errors[].campo")
+	void wrongTypeNamesTheField() {
+		client.post().uri("/probe")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("{\"nombre\":\"Ana\",\"edad\":\"treinta\"}")
+				.exchange()
+				.expectStatus().isBadRequest()
+				.expectBody()
+				.jsonPath("$.code").isEqualTo("VALIDATION_ERROR")
+				.jsonPath("$.errors[0].campo").isEqualTo("edad")
+				.jsonPath("$.errors[0].mensaje").isNotEmpty();
+	}
+
+	@Test
+	@DisplayName("truncated JSON has no path, so errors stays empty and no field is invented")
+	void truncatedJsonInventsNoField() {
+		client.post().uri("/probe")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("{\"nombre\":")
+				.exchange()
+				.expectStatus().isBadRequest()
+				.expectBody()
+				.jsonPath("$.errors").isEmpty();
+	}
+
 	@RestController
 	@RequestMapping("/probe")
 	static class ProbeController {
 
 		@PostMapping
-		Mono<String> accept(@RequestBody Map<String, Object> body) {
+		Mono<String> accept(@RequestBody ProbePatient body) {
 			return Mono.just("ok");
 		}
+	}
+
+	record ProbePatient(@JsonProperty("nombre") String name, @JsonProperty("edad") int age) {
 	}
 }
