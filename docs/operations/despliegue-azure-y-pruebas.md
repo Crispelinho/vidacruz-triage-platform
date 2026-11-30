@@ -308,3 +308,51 @@ No requiere API key: `/actuator/health/**` y `/health/**` están en las rutas p�
 ## Next step
 
 El siguiente paso concreto es la rotación de secrets y el re-despliegue con los artefactos entregados. Después de eso, la única prueba funcional que aún falta de verdad es **RF-06 por SSE**; es la que cierra el entregable y permite dar por terminado el hallazgo de despliegue.
+
+## 4. Solución de problemas
+
+Errores reales encontrados al recrear el entorno. Los IDs se muestran como `<tenant-id>`, `<client-id>` y `<subscription-id>`; no escribas valores reales en este documento (ver B-5).
+
+### 4.1 `az login` o `provision.ps1` falla con `AADSTS50076` (MFA requerido)
+
+- **Síntoma:** `provision.ps1` aborta en el primer `az group create` con `invalid_grant AADSTS50076: ... you must use multi-factor authentication`.
+- **Causa:** la sesión de `az` no tiene la verificación en dos pasos para el ámbito de gestión. Un login normal no basta cuando la organización lo exige.
+- **Solución:** repetir el login con el reto que indica el propio script:
+
+```powershell
+az logout
+az login --tenant <tenant-id> --scope "https://management.core.windows.net//.default" --claims-challenge "<reto-del-log>"
+```
+
+Completa la verificación en el navegador. Comprueba que la sesión sirve con `az group list`; si responde sin error, relanza `provision.ps1`.
+
+### 4.2 `provision.ps1` pide `kubelogin` y no lo encuentra
+
+- **Síntoma:** el script falla antes de tocar Azure porque no encuentra `kubelogin` (ni `kubectl`).
+- **Solución:** instalarlos con la CLI y abrir una terminal nueva para que se actualice el `PATH`:
+
+```powershell
+az aks install-cli
+```
+
+Si la terminal no ve los binarios, añade la carpeta de instalación al `PATH` de la sesión (en Windows, `%USERPROFILE%\.azure-kubelogin`).
+
+### 4.3 `azure/login` del workflow falla con `AADSTS700016` (aplicación no encontrada)
+
+- **Síntoma:** `deploy.yml` falla en el paso `azure/login` con `Application with identifier '***' was not found in the directory '<tenant-id>'`.
+- **Causa:** la variable de repositorio `AZURE_CLIENT_ID` apunta a una identidad que ya no existe en ese tenant. Ocurre cuando se borra el entorno de Azure y se recrea.
+- **Solución:** comprobar que la identidad existe con `az ad sp show --id <client-id>`. Si no existe, recrear el entorno con `provision.ps1`, que vuelve a crear la identidad y su credencial federada, y después actualizar `AZURE_CLIENT_ID` con el valor que imprime el script.
+
+### 4.4 Un despliegue exitoso no aplica las claves nuevas
+
+- **Síntoma:** se crean `TRIAGE_REVIEWER_API_KEY` o `ASSISTANT_REVIEWER_API_KEY` en `azure` y la API sigue sin aceptarlas.
+- **Causa:** `deploy.yml` lee los secretos al ejecutarse. Un despliegue anterior a su creación no los incluye.
+- **Solución:** relanzar `deploy.yml` desde `develop` o `main` después de crear los secretos.
+
+### 4.5 Comprobar el estado sin escribir nada
+
+```powershell
+az group show --name vidacruz-rg --query properties.provisioningState -o tsv
+az aks list --resource-group vidacruz-rg -o table
+gh run list --workflow deploy.yml --limit 3
+```
