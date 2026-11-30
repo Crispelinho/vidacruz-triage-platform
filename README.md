@@ -28,7 +28,7 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 | PostgreSQL (triage) | `localhost:5432` | `triage_app` / `triage_local` |
 | PostgreSQL + pgvector (assistant) | `localhost:5433` | `assistant_app` / `assistant_local` |
 | Kafka | `localhost:9092` | topic `triaje.eventos` |
-| Redis | `localhost:6379` | urgency projection |
+| Redis | `localhost:6379` | `REDIS_PASSWORD` (default `redis_local`, AUTH required); urgency projection |
 | Prometheus | `http://localhost:9090` | scraper sends the demo keys |
 | Grafana | `http://localhost:3000` | anonymous viewer; local admin password `admin-local` |
 | Jaeger | `http://localhost:16686` | local traces from both services |
@@ -48,6 +48,10 @@ curl -s http://localhost:8081/triage/alertas \
 ```
 
 Missing or wrong keys return `401` with `{"code":"UNAUTHORIZED","message":"Invalid or missing X-API-Key header","correlationId":"..."}`. Keys come from `TRIAGE_API_KEY` / `ASSISTANT_API_KEY`. The values above are Docker Compose defaults for localhost only: the services themselves have no default and refuse to start without a key. See `docs/adr/ADR-07-authentication-api-key.md`.
+
+### Error body
+
+Both services answer errors with the same JSON keys: `code`, `message`, `correlationId`, `errors` (always present, an empty array when there is no field detail) and `field` (present only when set). Each entry in `errors` has `campo` and `mensaje`, the triage service's naming. The codes are per service and unchanged: triage uses `VALIDATION_ERROR` for invalid input, the clinical service uses `INVALID_REQUEST`. The clinical service does not yet produce field-level entries, so its `errors` is empty. Malformed JSON returns `400` with the same keys in both services. The `X-Correlation-Id` header is echoed only when it matches `[A-Za-z0-9._-]{1,128}`; otherwise the service generates a UUID (B-3).
 
 ### API keys and scopes
 
