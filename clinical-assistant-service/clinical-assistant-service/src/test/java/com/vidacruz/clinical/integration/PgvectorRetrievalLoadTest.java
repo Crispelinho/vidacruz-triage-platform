@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -34,6 +36,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
+import com.vidacruz.clinical.domain.models.EvidenceFragment;
 import com.vidacruz.clinical.domain.models.PromptRequest;
 import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
 import com.vidacruz.clinical.infrastructure.adapters.LexicalEmbeddingAdapter;
@@ -82,6 +85,19 @@ class PgvectorRetrievalLoadTest {
 	private static final int MEASURED_ITERATIONS = 1_000;
 
 	private static final int SWEEP_ITERATIONS = 200;
+
+	private static final int AB_ROUNDS = 2;
+
+	private static final int AB_ITERATIONS = 500;
+
+	/**
+	 * The statement {@code VectorRepository} sent before the F-1b rewrite: the vector-to-text cast and the score sit
+	 * in the same SELECT as the ORDER BY, so a sequential scan evaluates them for every row. Kept only for the A/B.
+	 */
+	private static final String LEGACY_NEAREST_SQL = "SELECT id, document_id, chunk_index, protocol, section, "
+			+ "content, CAST(embedding AS text) AS embedding_text, "
+			+ "GREATEST(0, LEAST(1, 1 - (embedding <=> CAST(:query AS vector)))) AS score "
+			+ "FROM evidence_fragments ORDER BY embedding <=> CAST(:query AS vector) LIMIT :limit";
 
 	private static final double P95_TARGET_MS = 200.0;
 
@@ -306,7 +322,30 @@ class PgvectorRetrievalLoadTest {
 		System.out.printf(LOG + "corpus label=%s rows=%d%n", label, rows);
 		report(label, CONCURRENCY, stats);
 		assertThat(stats.rejected()).as("no retrieval refused at %d concurrent", CONCURRENCY).isZero();
+		if (syntheticRows == 1_000 || syntheticRows == 1_500 || syntheticRows == 10_000) {
+			compareWithLegacyQuery(label);
+		}
 		return stats;
+	}
+
+	/**
+	 * F-1b A/B: the pre-rewrite statement against the production one on the same corpus, in alternating rounds
+	 * (legacy, rewritten, legacy, rewritten), so workstation drift affects both shapes alike. Not asserted.
+	 */
+	private static void compareWithLegacyQuery(String label) {
+		explain(label + ", legacy query", jdbc, LEGACY_NEAREST_SQL);
+		try {
+			for (int round = 1; round <= AB_ROUNDS; round++) {
+				for (boolean legacy : new boolean[] { true, false }) {
+					repository.useLegacyQuery(legacy);
+					report(label + ", A/B round " + round + (legacy ? ", legacy query" : ", rewritten query"),
+							CONCURRENCY, run(CONCURRENCY, AB_ITERATIONS));
+				}
+			}
+		}
+		finally {
+			repository.useLegacyQuery(false);
+		}
 	}
 
 	/**
@@ -362,12 +401,12 @@ class PgvectorRetrievalLoadTest {
 
 	/** Plan of the exact statement {@link VectorRepository#searchSimilarWithScores} sends. */
 	private static void explain(String label, JdbcTemplate template) {
-		String literal = vectorLiteral(queries.get(0));
-		List<String> plan = template.queryForList("EXPLAIN (ANALYZE, BUFFERS) SELECT id, document_id, chunk_index, "
-				+ "protocol, section, content, CAST(embedding AS text) AS embedding_text, "
-				+ "GREATEST(0, LEAST(1, 1 - (embedding <=> CAST(? AS vector)))) AS score "
-				+ "FROM evidence_fragments ORDER BY embedding <=> CAST(? AS vector) LIMIT " + TOP_K, String.class,
-				literal, literal);
+		explain(label, template, VectorRepository.NEAREST_SQL);
+	}
+
+	private static void explain(String label, JdbcTemplate template, String sql) {
+		List<String> plan = new NamedParameterJdbcTemplate(template).queryForList("EXPLAIN (ANALYZE, BUFFERS) " + sql,
+				Map.of("query", vectorLiteral(queries.get(0)), "limit", TOP_K), String.class);
 		boolean usesHnsw = plan.stream().anyMatch(line -> line.contains("idx_evidence_fragments_embedding"));
 		System.out.printf(LOG + "plan label=%s hnswIndexUsed=%s%n", label, usesHnsw);
 		plan.forEach(line -> System.out.println(LOG + "plan   " + line));
@@ -447,24 +486,58 @@ class PgvectorRetrievalLoadTest {
 		}
 	}
 
-	/** Times only the blocking JDBC call, so queue wait = end-to-end minus service time. */
+	/**
+	 * Times only the blocking JDBC call, so queue wait = end-to-end minus service time. For the F-1b A/B it can also
+	 * send the pre-rewrite statement ({@link #LEGACY_NEAREST_SQL}) with the same parameters and row mapping.
+	 */
 	private static final class TimedVectorRepository extends VectorRepository {
 
 		private final ConcurrentLinkedQueue<Long> nanos = new ConcurrentLinkedQueue<>();
 
+		private final JdbcClient jdbc;
+
+		private volatile boolean legacyQuery;
+
 		TimedVectorRepository(JdbcClient jdbc) {
 			super(jdbc, DIMENSIONS);
+			this.jdbc = jdbc;
+		}
+
+		void useLegacyQuery(boolean legacy) {
+			this.legacyQuery = legacy;
 		}
 
 		@Override
 		public List<ScoredEvidenceFragment> searchSimilarWithScores(float[] queryEmbedding, int topK) {
 			long start = System.nanoTime();
 			try {
-				return super.searchSimilarWithScores(queryEmbedding, topK);
+				return legacyQuery ? legacySearch(queryEmbedding, topK)
+						: super.searchSimilarWithScores(queryEmbedding, topK);
 			}
 			finally {
 				nanos.add(System.nanoTime() - start);
 			}
+		}
+
+		private List<ScoredEvidenceFragment> legacySearch(float[] queryEmbedding, int topK) {
+			return jdbc.sql(LEGACY_NEAREST_SQL)
+					.param("query", vectorLiteral(queryEmbedding))
+					.param("limit", topK)
+					.query((rs, rowNum) -> new ScoredEvidenceFragment(new EvidenceFragment(
+							rs.getObject("id", UUID.class), rs.getObject("document_id", UUID.class),
+							rs.getInt("chunk_index"), rs.getString("protocol"), rs.getString("section"),
+							rs.getString("content"), parseVector(rs.getString("embedding_text"))),
+							rs.getDouble("score")))
+					.list();
+		}
+
+		private static float[] parseVector(String text) {
+			String[] parts = text.substring(1, text.length() - 1).split(",");
+			float[] vector = new float[parts.length];
+			for (int i = 0; i < parts.length; i++) {
+				vector[i] = Float.parseFloat(parts[i]);
+			}
+			return vector;
 		}
 
 		void reset() {
