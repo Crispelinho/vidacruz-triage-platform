@@ -4,8 +4,17 @@ All notable changes to the Vida Cruz triage platform are documented in this file
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Added
 
+- RAG retrieval and corpus ingestion run on Spring AI `VectorStore` and `EmbeddingModel`, implemented over the service's own pgvector repository (ADR-04 option D). The query text is kept out of OTLP spans and each embedding call is bounded by `clinical.vector-store.embedding-timeout` (#296).
+- All chat nodes (Ollama, Gemini, OpenCode) run on Spring AI `ChatClient` (#182).
+- Scoped API keys with route authorization, PHI read audit and an optional reviewer key (M-2).
+- Default-deny Kubernetes NetworkPolicies with per-flow allow rules, enforced on AKS by Cilium (M-6, #227).
+- Jaeger runs in the AKS namespace and receives OTLP traces from both services; the shared trace is verified in Azure (#226).
+- pgvector scheduler metrics (`pgvector.jdbc.scheduler.{queued,threads,rejected}`), a Grafana panel pair and two Prometheus alerts for retrieval saturation (#263, #264).
+- Per-API-key corpus ingestion quota, 60 documents per hour by default, answering 429 `INGESTION_QUOTA_EXCEEDED` (B-4, #287).
 - `observability` CI workflow that runs the dashboard, Prometheus alert rule and pinned Jaeger tests on Linux when the observability stack changes.
 
 ### Fixed
@@ -18,6 +27,24 @@ All notable changes to the Vida Cruz triage platform are documented in this file
 - The outbox backlog read behind those gauges times out after 10 s and is not run again while in progress, so a hanging query cannot pile up on the connection pool or keep the last healthy values (#209).
 - Jaeger is pinned to `2.20.0` in Docker Compose and `k8s/local`, so the Grafana datasource can query it again; later releases removed the query API it uses (#209).
 - Test stability: the LLM attempt cancellation test no longer races the node timeout, and the `promtool` tests set the permissions they need on their temporary files (#209).
+
+- pgvector retrieval: inline embedding storage (V7), the query projects after `LIMIT`, the scheduler queue is capped at 25 per thread and saturation answers 503 `RETRIEVAL_SATURATED` instead of queueing without bound (#263). The JDBC pool size is derived from the thread cap (#270).
+- Jaeger in-memory traces are bounded (5000 traces, `GOMEMLIMIT=400MiB`), which stops OOM restarts on AKS (#290).
+- Connection pools are capped to fit the shared PostgreSQL, and rollouts no longer schedule an extra pod.
+- Malformed request input returns the error body and names the field (#259). The clinical error body uses the same keys as triage (`code`, `message`, `correlationId`, `errors`, `field`) (#287).
+- Dependency CVEs remediated in both services. The outbox backlog read is bounded, and cancelled publications are marked as failed.
+
+### Security
+
+- PII is redacted from questions before they reach an external LLM, including the optional OpenRouter node (M-5). Prompt instructions are isolated and answers are checked for grounding (M-1).
+- `X-Correlation-Id` is validated before it is echoed or logged (B-3). The report range policy also applies to legacy reports (B-2). Redis requires AUTH in Compose, AKS and `k8s/local`, and Compose ports bind to `127.0.0.1` (B-1, #287).
+- Azure identifiers and personal data in the docs are replaced with placeholders (B-5). Secret scans with gitleaks and trivy found no active secret; the 46 history findings are classified (#289).
+- The Azure verification scripts require `-PublicHost` and `-Kubeconfig` instead of defaults (#278, #287).
+
+### Notes
+
+- Azure verification on `develop` `5d51c8e`: security stack 26/26, R-06 13/13 with the shared trace in Jaeger, chat five-run gate 7/7 on Gemini, Newman 31 requests / 70 assertions with 0 failed (#293, #295). #296 is not yet deployed to Azure, and the environment was stopped after the verification.
+- Known limitations: OpenCode has not answered in Azure and LLM billing is not verified (#241); retrieval throughput with Gemini embeddings is not measured (ADR-04); the local Ollama five-run gate misses the 15 s budget (#292); lexical retrieval recalls 2 of 15 paraphrases (ADR-16, #262). ADRs remain `Proposed`.
 
 ## [1.0.6] - 2026-11-28
 
