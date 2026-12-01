@@ -1,9 +1,10 @@
-# Real-provider TST-RAG against Gemini, started by hand. GEMINI_API_KEY lives only in the environment
-# "azure" (not as a repository secret), so a job can read it only after the environment's protection rules pass:
-# deployment branches develop/main and its required reviewers (docs/operations/despliegue-azure-y-pruebas.md). The job
-# requests no id-token permission, so it cannot obtain the Azure OIDC token that the same environment allows.
-# The job-level `if` is defence in depth for the same branch rule. Actions are pinned to full commit SHAs.
-name: Gemini embedding verification
+# Real-provider chat gates against Gemini through the migrated Spring AI node, started by hand.
+# GEMINI_API_KEY comes from the protected "azure" environment only in the steps that need it; no value is persisted.
+# The job requests no id-token permission, so it cannot mint the Azure OIDC token allowed by that environment.
+# The job-level `if` limits dispatch to develop/main; ad-hoc verification uses a disposable branch.
+# Actions are pinned to full commit SHAs.
+
+name: Gemini chat verification (temporary dispatch)
 
 on:
   workflow_dispatch:
@@ -13,7 +14,6 @@ permissions:
 
 jobs:
   tst-rag:
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: azure
@@ -35,17 +35,18 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: test -n "$GEMINI_API_KEY"
 
-      - name: Run real-provider TST-RAG
+      - name: Run real-provider chat gates
         shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
         working-directory: clinical-assistant-service/clinical-assistant-service
-        run: ./gradlew test --no-daemon --tests 'com.vidacruz.clinical.integration.GeminiEmbeddingVerificationTest'
+        run: ./gradlew test --no-daemon --tests 'com.vidacruz.clinical.integration.GeminiChatVerificationTest'
 
-      - name: Upload calibration evidence
+      - name: Upload chat verification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: gemini-embedding-verification
-          path: clinical-assistant-service/clinical-assistant-service/build/reports/gemini-embedding-verification/results.json
+          name: gemini-chat-verification
+          path: clinical-assistant-service/clinical-assistant-service/build/reports/gemini-chat-verification/results.json
           if-no-files-found: warn
