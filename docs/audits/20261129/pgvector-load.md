@@ -6,7 +6,8 @@
 > - Before V7: [`pgvector-load-raw-before-v7.txt`](pgvector-load-raw-before-v7.txt)
 > - V7 + F-3 metrics, cap 100 per thread (all tests passed): [`pgvector-load-raw-v7-cap100.txt`](pgvector-load-raw-v7-cap100.txt)
 > - Cap 25 per thread, before the query rewrite (failed at 1,500 rows): [`pgvector-load-raw-cap25-before-rewrite.txt`](pgvector-load-raw-cap25-before-rewrite.txt)
-> - Current (cap 25 + query rewrite, all tests passed): [`pgvector-load-raw.txt`](pgvector-load-raw.txt)
+> - Cap 25 + query rewrite, `VectorRepository` path (all tests passed): [`pgvector-load-raw.txt`](pgvector-load-raw.txt)
+> - Current, Spring AI retrieval path (2026-12-01, all tests passed): [`pgvector-load-raw-spring-ai.txt`](pgvector-load-raw-spring-ai.txt). See [Re-measurement on the Spring AI path](#re-measurement-on-the-spring-ai-retrieval-path-2026-12-01).
 
 ## Summary
 
@@ -338,6 +339,32 @@ The test checks four things:
   - `JdbcConfiguration` now derives the pool as `thread-cap + 1` from `VectorStoreProperties`. With the default `thread-cap` of 4 the pool is still 5, so every measurement above is unchanged.
   - `JdbcConfigurationTest` checks the default (5) and a configured `thread-cap` of 8 (pool 9).
 - The same scheduler also serves `JdbcClinicalDocumentAdapter` (the document registry), so corpus ingestion competes with retrieval for the 4 threads.
+
+## Re-measurement on the Spring AI retrieval path (2026-12-01)
+
+Retrieval and ingestion now go through Spring AI's abstractions (ADR-04 Option D):
+- `SpringAiPgvectorStore` extends `AbstractObservationVectorStore` and sits over the same `VectorRepository.NEAREST_SQL`.
+- `EmbeddingProviderModel` is a Spring AI `EmbeddingModel` over the `EmbeddingProvider` port.
+
+The domain ports now take the query text. The query is embedded inside the same bounded `pgvector-jdbc` task as the SQL. `PgvectorRetrievalLoadTest` drives that path, with Micrometer observations enabled, and keeps every earlier scenario. The legacy-query A/B harness was removed; it is in `develop` at `f1f9acd` (PR #263).
+
+| Corpus, 20 concurrent | p95, `VectorRepository` path (2026-11-30) | p95, Spring AI path (2026-12-01) |
+|---|---|---|
+| Seed (3 rows) | 70.2 ms | 26.1 ms |
+| 1,003 rows | 83.3 ms | 29.8 ms |
+| 1,503 rows | 62.9 ms | 37.3 ms |
+| 1,803 rows | 43.0 ms | 26.4 ms |
+| 2,003 rows | 42.9 ms | 27.5 ms |
+| 10,003 rows | 48.2 ms | 32.0 ms |
+
+- **Noise, not a speedup.** The Spring AI run was on a quieter workstation. Two earlier runs of the same path, before the review fixes, gave p95 between 41.0 and 146.6 ms across all sizes. All were under 200 ms and had 0 rejections at 20 concurrent.
+- **Direct store call.** Calling the Spring AI store directly at 1,003 rows took p95 8.8 ms.
+- **Saturation is unchanged.**
+  - 100 tasks accepted and 200 rejected from submission #101.
+  - Metrics: queued=100, threads=4, rejected +200.
+  - Rejection took p50 0.07 ms and at most 0.4 ms.
+- **Lexical only.** The load test uses the lexical embedding provider, which is CPU-only. With Gemini, every retrieval holds a scheduler thread for the whole HTTP round trip, bounded by `clinical.vector-store.embedding-timeout` (default 10 s). That throughput was not measured, because it needs a live key.
+- **Query text in traces.** Spring AI's default observation convention exports the raw query as `db.vector.query.content`. The service installs `QueryRedactingVectorStoreObservationConvention`, so clinical questions do not reach OTLP spans. `SpringAiPgvectorStoreObservationPrivacyTest` asserts this.
 
 ## Why the test is not in the default suite
 
