@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,16 +37,19 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
-import com.vidacruz.clinical.domain.models.EvidenceFragment;
 import com.vidacruz.clinical.domain.models.PromptRequest;
 import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import com.vidacruz.clinical.infrastructure.adapters.LexicalEmbeddingAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
+import com.vidacruz.clinical.infrastructure.adapters.SpringAiPgvectorStore;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
 import com.vidacruz.clinical.infrastructure.metrics.PgvectorSchedulerMetrics;
 import com.zaxxer.hikari.HikariDataSource;
 
+import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -54,9 +58,12 @@ import reactor.core.scheduler.Schedulers;
 
 /**
  * ADR-04 load evidence for the pgvector retrieval path: {@link PgvectorVectorStoreAdapter#similaritySearchWithScores}
- * over the real {@link VectorRepository}, a Hikari pool sized as production ({@code JdbcConfiguration}, 5) and a
- * scheduler built like {@code RAGConfiguration.pgvectorJdbcScheduler} with the production caps (4 threads, 100 queued
- * tasks). Queries are embedded up front with {@link LexicalEmbeddingAdapter}, so only retrieval is timed.
+ * (query TEXT in) through the Spring AI {@link SpringAiPgvectorStore} over the real {@link VectorRepository}, a Hikari
+ * pool sized as production ({@code JdbcConfiguration}, 5) and a scheduler built like
+ * {@code RAGConfiguration.pgvectorJdbcScheduler} with the production caps (4 threads, 100 queued tasks). The query is
+ * embedded inside the scheduler task by the production {@link EmbeddingProviderModel} over
+ * {@link LexicalEmbeddingAdapter}, with Micrometer observations enabled as in production, so the figures are the full
+ * text-in retrieval; {@code jdbcService} times the JDBC call alone.
  *
  * <p>Tagged {@code load}: the default {@code test} task excludes it and {@code ./gradlew loadTest} runs it. Seeding
  * 10,000 768-dimension rows, rebuilding the HNSW index and running several thousand timed queries takes minutes, and a
@@ -85,19 +92,6 @@ class PgvectorRetrievalLoadTest {
 	private static final int MEASURED_ITERATIONS = 1_000;
 
 	private static final int SWEEP_ITERATIONS = 200;
-
-	private static final int AB_ROUNDS = 2;
-
-	private static final int AB_ITERATIONS = 500;
-
-	/**
-	 * The statement {@code VectorRepository} sent before the F-1b rewrite: the vector-to-text cast and the score sit
-	 * in the same SELECT as the ORDER BY, so a sequential scan evaluates them for every row. Kept only for the A/B.
-	 */
-	private static final String LEGACY_NEAREST_SQL = "SELECT id, document_id, chunk_index, protocol, section, "
-			+ "content, CAST(embedding AS text) AS embedding_text, "
-			+ "GREATEST(0, LEAST(1, 1 - (embedding <=> CAST(:query AS vector)))) AS score "
-			+ "FROM evidence_fragments ORDER BY embedding <=> CAST(:query AS vector) LIMIT :limit";
 
 	private static final double P95_TARGET_MS = 200.0;
 
@@ -136,7 +130,14 @@ class PgvectorRetrievalLoadTest {
 
 	private static JdbcTemplate jdbc;
 
-	private static List<float[]> queries;
+	/** Query texts; the store embeds them. */
+	private static List<String> queries;
+
+	private static float[] explainVector;
+
+	private static EmbeddingProviderModel embeddingModel;
+
+	private static SpringAiPgvectorStore aiStore;
 
 	@BeforeAll
 	static void setUp() {
@@ -152,13 +153,18 @@ class PgvectorRetrievalLoadTest {
 		repository = new TimedVectorRepository(JdbcClient.create(dataSource));
 		meters = new SimpleMeterRegistry();
 		PgvectorSchedulerMetrics schedulerMetrics = new PgvectorSchedulerMetrics(scheduler, meters);
-		store = new PgvectorVectorStoreAdapter(repository, scheduler, schedulerMetrics::rejected);
+		LexicalEmbeddingAdapter lexical = new LexicalEmbeddingAdapter(DIMENSIONS);
+		embeddingModel = new EmbeddingProviderModel(lexical, DIMENSIONS);
+		ObservationRegistry observations = ObservationRegistry.create();
+		observations.observationConfig().observationHandler(new DefaultMeterObservationHandler(meters));
+		aiStore = SpringAiPgvectorStore.builder(repository, embeddingModel).observationRegistry(observations).build();
+		store = new PgvectorVectorStoreAdapter(repository, aiStore, scheduler, schedulerMetrics::rejected);
 
-		LexicalEmbeddingAdapter embeddings = new LexicalEmbeddingAdapter(DIMENSIONS);
 		Random random = new Random(7);
 		List<String> texts = new ArrayList<>(SPEC_QUESTIONS);
 		IntStream.range(0, 47).forEach(i -> texts.add(syntheticText(random, 12)));
-		queries = texts.stream().map(text -> embeddings.embed(text).block()).toList();
+		queries = List.copyOf(texts);
+		explainVector = lexical.embed(queries.get(0)).block();
 
 		System.out.printf(LOG + "env java=%s os=%s/%s cpus=%d image=pgvector/pgvector:pg17 postgres=%s%n",
 				System.getProperty("java.version"), System.getProperty("os.name"), System.getProperty("os.arch"),
@@ -182,6 +188,32 @@ class PgvectorRetrievalLoadTest {
 	@Order(1)
 	void seedCorpusMeetsTheP95Target() {
 		assertThat(measureCorpus("seed (V4/V6)", 0).p95Ms()).isLessThan(P95_TARGET_MS);
+	}
+
+	/**
+	 * The Spring AI store called directly (text in, {@link SearchRequest}) returns what the reactive adapter returns,
+	 * and its sequential latency is reported. Runs on the test thread, where blocking is allowed.
+	 */
+	@Test
+	@Order(6)
+	void springAiStoreAndReactiveAdapterAgree() {
+		loadSyntheticCorpus(1_000);
+		for (String question : SPEC_QUESTIONS) {
+			var direct = aiStore.similaritySearch(SearchRequest.builder().query(question).topK(TOP_K).build());
+			var viaAdapter = store.similaritySearchWithScores(question, TOP_K).block();
+			assertThat(direct).extracting(document -> document.getId())
+				.containsExactlyElementsOf(viaAdapter.stream().map(scored -> scored.fragment().id().toString()).toList());
+		}
+		List<Long> nanos = new ArrayList<>();
+		for (int i = 0; i < 300; i++) {
+			long start = System.nanoTime();
+			aiStore.similaritySearch(SearchRequest.builder().query(queries.get(i % queries.size())).topK(TOP_K).build());
+			nanos.add(System.nanoTime() - start);
+		}
+		Percentiles stats = Stats.of(nanos);
+		System.out.printf(LOG + "spring-ai store direct sequential label=synthetic 1000 n=%d p50=%.2fms p95=%.2fms "
+				+ "max=%.2fms%n", stats.count(), stats.p50Ms(), stats.p95Ms(), stats.maxMs());
+		assertThat(stats.p95Ms()).isLessThan(P95_TARGET_MS);
 	}
 
 	@Test
@@ -232,7 +264,7 @@ class PgvectorRetrievalLoadTest {
 			JdbcTemplate forcedJdbc = new JdbcTemplate(forced);
 			explain("synthetic 10000, enable_seqscan=off", forcedJdbc);
 			TimedVectorRepository forcedRepository = new TimedVectorRepository(JdbcClient.create(forced));
-			PgvectorVectorStoreAdapter forcedStore = new PgvectorVectorStoreAdapter(forcedRepository, scheduler);
+			PgvectorVectorStoreAdapter forcedStore = PgvectorVectorStoreAdapter.withPlainStore(forcedRepository, embeddingModel, scheduler);
 			run(forcedStore, forcedRepository, forced, CONCURRENCY, WARMUP_ITERATIONS);
 			report("synthetic 10000, enable_seqscan=off", CONCURRENCY,
 					run(forcedStore, forcedRepository, forced, CONCURRENCY, MEASURED_ITERATIONS));
@@ -322,30 +354,7 @@ class PgvectorRetrievalLoadTest {
 		System.out.printf(LOG + "corpus label=%s rows=%d%n", label, rows);
 		report(label, CONCURRENCY, stats);
 		assertThat(stats.rejected()).as("no retrieval refused at %d concurrent", CONCURRENCY).isZero();
-		if (syntheticRows == 1_000 || syntheticRows == 1_500 || syntheticRows == 10_000) {
-			compareWithLegacyQuery(label);
-		}
 		return stats;
-	}
-
-	/**
-	 * F-1b A/B: the pre-rewrite statement against the production one on the same corpus, in alternating rounds
-	 * (legacy, rewritten, legacy, rewritten), so workstation drift affects both shapes alike. Not asserted.
-	 */
-	private static void compareWithLegacyQuery(String label) {
-		explain(label + ", legacy query", jdbc, LEGACY_NEAREST_SQL);
-		try {
-			for (int round = 1; round <= AB_ROUNDS; round++) {
-				for (boolean legacy : new boolean[] { true, false }) {
-					repository.useLegacyQuery(legacy);
-					report(label + ", A/B round " + round + (legacy ? ", legacy query" : ", rewritten query"),
-							CONCURRENCY, run(CONCURRENCY, AB_ITERATIONS));
-				}
-			}
-		}
-		finally {
-			repository.useLegacyQuery(false);
-		}
 	}
 
 	/**
@@ -401,12 +410,9 @@ class PgvectorRetrievalLoadTest {
 
 	/** Plan of the exact statement {@link VectorRepository#searchSimilarWithScores} sends. */
 	private static void explain(String label, JdbcTemplate template) {
-		explain(label, template, VectorRepository.NEAREST_SQL);
-	}
-
-	private static void explain(String label, JdbcTemplate template, String sql) {
-		List<String> plan = new NamedParameterJdbcTemplate(template).queryForList("EXPLAIN (ANALYZE, BUFFERS) " + sql,
-				Map.of("query", vectorLiteral(queries.get(0)), "limit", TOP_K), String.class);
+		List<String> plan = new NamedParameterJdbcTemplate(template).queryForList(
+				"EXPLAIN (ANALYZE, BUFFERS) " + VectorRepository.NEAREST_SQL,
+				Map.of("query", vectorLiteral(explainVector), "limit", TOP_K), String.class);
 		boolean usesHnsw = plan.stream().anyMatch(line -> line.contains("idx_evidence_fragments_embedding"));
 		System.out.printf(LOG + "plan label=%s hnswIndexUsed=%s%n", label, usesHnsw);
 		plan.forEach(line -> System.out.println(LOG + "plan   " + line));
@@ -486,58 +492,24 @@ class PgvectorRetrievalLoadTest {
 		}
 	}
 
-	/**
-	 * Times only the blocking JDBC call, so queue wait = end-to-end minus service time. For the F-1b A/B it can also
-	 * send the pre-rewrite statement ({@link #LEGACY_NEAREST_SQL}) with the same parameters and row mapping.
-	 */
+	/** Times only the blocking JDBC call, so queue wait plus embedding = end-to-end minus service time. */
 	private static final class TimedVectorRepository extends VectorRepository {
 
 		private final ConcurrentLinkedQueue<Long> nanos = new ConcurrentLinkedQueue<>();
 
-		private final JdbcClient jdbc;
-
-		private volatile boolean legacyQuery;
-
 		TimedVectorRepository(JdbcClient jdbc) {
 			super(jdbc, DIMENSIONS);
-			this.jdbc = jdbc;
-		}
-
-		void useLegacyQuery(boolean legacy) {
-			this.legacyQuery = legacy;
 		}
 
 		@Override
 		public List<ScoredEvidenceFragment> searchSimilarWithScores(float[] queryEmbedding, int topK) {
 			long start = System.nanoTime();
 			try {
-				return legacyQuery ? legacySearch(queryEmbedding, topK)
-						: super.searchSimilarWithScores(queryEmbedding, topK);
+				return super.searchSimilarWithScores(queryEmbedding, topK);
 			}
 			finally {
 				nanos.add(System.nanoTime() - start);
 			}
-		}
-
-		private List<ScoredEvidenceFragment> legacySearch(float[] queryEmbedding, int topK) {
-			return jdbc.sql(LEGACY_NEAREST_SQL)
-					.param("query", vectorLiteral(queryEmbedding))
-					.param("limit", topK)
-					.query((rs, rowNum) -> new ScoredEvidenceFragment(new EvidenceFragment(
-							rs.getObject("id", UUID.class), rs.getObject("document_id", UUID.class),
-							rs.getInt("chunk_index"), rs.getString("protocol"), rs.getString("section"),
-							rs.getString("content"), parseVector(rs.getString("embedding_text"))),
-							rs.getDouble("score")))
-					.list();
-		}
-
-		private static float[] parseVector(String text) {
-			String[] parts = text.substring(1, text.length() - 1).split(",");
-			float[] vector = new float[parts.length];
-			for (int i = 0; i < parts.length; i++) {
-				vector[i] = Float.parseFloat(parts[i]);
-			}
-			return vector;
 		}
 
 		void reset() {

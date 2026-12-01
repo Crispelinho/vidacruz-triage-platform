@@ -22,7 +22,6 @@ import com.vidacruz.clinical.domain.models.PromptRequest;
 import com.vidacruz.clinical.domain.models.ProtocolSection;
 import com.vidacruz.clinical.domain.models.RAGResponse;
 import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
-import com.vidacruz.clinical.domain.ports.EmbeddingProvider;
 import com.vidacruz.clinical.domain.ports.LLMRouter;
 import com.vidacruz.clinical.domain.ports.NamedLLMProvider;
 import com.vidacruz.clinical.domain.ports.VectorStore;
@@ -210,19 +209,17 @@ class CloudPromptPrivacyTest {
 
 	/** Real service, real Spring AI adapters, stubbed retrieval: only the patient context is not forwarded. */
 	private RAGResponse answerThrough(NamedLLMProvider node) {
-		EmbeddingProvider embeddings = mock(EmbeddingProvider.class);
 		VectorStore vectorStore = mock(VectorStore.class);
 		EvidenceFragment fragment = EvidenceFragment.create(UUID.randomUUID(), 0, "PROTO-001", "Medidas",
 				EVIDENCE_TEXT, QUERY_EMBEDDING);
-		when(embeddings.embed(QUESTION)).thenReturn(Mono.just(QUERY_EMBEDDING));
-		when(vectorStore.similaritySearchWithScores(QUERY_EMBEDDING, 1))
+		when(vectorStore.similaritySearchWithScores(QUESTION, 1))
 				.thenReturn(Mono.just(List.of(new ScoredEvidenceFragment(fragment, 1.0d))));
 
 		LLMRouter router = (question, evidence) -> node.generate(question, evidence)
 				.map(answer -> new LLMCompletion(node.key(), node.model(), answer));
 		CorpusIndex corpusIndex = new CorpusIndex();
 		corpusIndex.add(new ProtocolSection("PROTO-001", "Medidas"));
-		RAGService service = new RAGService(embeddings, vectorStore, router, new JacksonGroundedAnswerDecoder(), corpusIndex,
+		RAGService service = new RAGService(vectorStore, router, new JacksonGroundedAnswerDecoder(), corpusIndex,
 				RAGService.DEFAULT_RELEVANCE_THRESHOLD);
 		PromptRequest request = new PromptRequest(QUESTION, 1, PATIENT_CONTEXT, null);
 		// TST-RXN: the whole RAG call runs on a non-blocking reactor thread; BlockHound fails on any blocking SDK read.

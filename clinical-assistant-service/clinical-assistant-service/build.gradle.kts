@@ -38,7 +38,9 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webflux")
 	// springdoc 2.x targets Spring Boot 3.x and serves /v3/api-docs plus the Swagger UI behind the public /docs routes.
 	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:2.10.1")
-	implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
+	// RAG retrieval runs on Spring AI's VectorStore and EmbeddingModel abstractions; the store implementation is our own
+	// (SpringAiPgvectorStore over VectorRepository), so only the vector-store API is needed, not the pgvector starter.
+	implementation("org.springframework.ai:spring-ai-vector-store")
 	// ADR-05 experiment: all three C17 chat nodes run on Spring AI ChatClient. The ollama starter supplies its
 	// ChatModel; the other two providers are built explicitly from custom properties (no second autoconfiguration).
 	implementation("org.springframework.ai:spring-ai-starter-model-ollama")

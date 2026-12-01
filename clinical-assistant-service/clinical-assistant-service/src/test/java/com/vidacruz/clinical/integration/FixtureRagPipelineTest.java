@@ -51,7 +51,7 @@ class FixtureRagPipelineTest {
 
 	@BeforeEach
 	void setUp() {
-		store = new FixtureVectorStoreAdapter();
+		store = new FixtureVectorStoreAdapter(embeddings);
 		corpusIndex = new CorpusIndex();
 		LLMProvider llm = new OllamaLLMAdapter(new OllamaProperties("http://unused:11434", "fixture-model",
 				Duration.ofSeconds(5), new OllamaProperties.Fixture(Duration.ZERO)));
@@ -59,7 +59,7 @@ class FixtureRagPipelineTest {
 		// Fixture embeddings are non-semantic and the fixture LLM deliberately never echoes evidence text.
 		LLMRouter router = (question, evidence) -> llm.generate(question, evidence)
 				.map(answer -> new LLMCompletion("fixture", "fixture-model", answer));
-		service = new RAGService(embeddings, store, router, new JacksonGroundedAnswerDecoder(), corpusIndex, 0.0d,
+		service = new RAGService(store, router, new JacksonGroundedAnswerDecoder(), corpusIndex, 0.0d,
 				new GroundingCheck(GroundingCheck.Policy.disabled()));
 	}
 
@@ -130,7 +130,7 @@ class FixtureRagPipelineTest {
 				"{\"respuesta\":\"segun [1]\",\"fuentes\":[{\"protocolo\":\"FIXTURE-INVENTADO\",\"seccion\":\"Seccion inventada\"}]}");
 		LLMRouter hallucinatingRouter = (question, evidence) -> hallucinating.generate(question, evidence)
 				.map(answer -> new LLMCompletion("fixture", "hallucinating", answer));
-		RAGService strict = new RAGService(embeddings, store, hallucinatingRouter, new JacksonGroundedAnswerDecoder(),
+		RAGService strict = new RAGService(store, hallucinatingRouter, new JacksonGroundedAnswerDecoder(),
 				corpusIndex, 0.0d, new GroundingCheck(GroundingCheck.Policy.disabled()));
 
 		StepVerifier.create(strict.answer(PromptRequest.of("tema-alfa")))

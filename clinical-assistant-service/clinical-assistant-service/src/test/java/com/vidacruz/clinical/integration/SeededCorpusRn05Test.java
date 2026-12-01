@@ -30,6 +30,7 @@ import com.vidacruz.clinical.domain.ports.VectorStore;
 import com.vidacruz.clinical.domain.services.CorpusIndex;
 import com.vidacruz.clinical.domain.services.RAGService;
 import com.vidacruz.clinical.infrastructure.adapters.LexicalEmbeddingAdapter;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.PiiRedactingLLMProvider;
 import com.vidacruz.clinical.infrastructure.config.VectorStoreProperties;
@@ -61,16 +62,15 @@ class SeededCorpusRn05Test {
 
 	private static CorpusIndex corpusIndex;
 
-	private final LexicalEmbeddingAdapter embeddings = new LexicalEmbeddingAdapter(DIMENSIONS);
-
 	@BeforeAll
 	static void migrate() {
 		DriverManagerDataSource dataSource = new DriverManagerDataSource(POSTGRES.getJdbcUrl(),
 				POSTGRES.getUsername(), POSTGRES.getPassword());
 		Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
 		scheduler = Schedulers.newBoundedElastic(2, 10, "rn05-acceptance-test");
-		PgvectorVectorStoreAdapter pgvector = new PgvectorVectorStoreAdapter(
-				new VectorRepository(JdbcClient.create(dataSource), DIMENSIONS), scheduler);
+		PgvectorVectorStoreAdapter pgvector = PgvectorVectorStoreAdapter.withPlainStore(
+				new VectorRepository(JdbcClient.create(dataSource), DIMENSIONS),
+				new EmbeddingProviderModel(new LexicalEmbeddingAdapter(DIMENSIONS), DIMENSIONS), scheduler);
 		store = pgvector;
 		corpusIndex = new CorpusIndex();
 		corpusIndex.refresh(pgvector.protocolSections().block());
@@ -202,7 +202,7 @@ class SeededCorpusRn05Test {
 	}
 
 	private List<ScoredEvidenceFragment> retrieve(String question) {
-		return store.similaritySearchWithScores(embeddings.embed(question).block(), PromptRequest.DEFAULT_TOP_K)
+		return store.similaritySearchWithScores(question, PromptRequest.DEFAULT_TOP_K)
 				.block();
 	}
 
@@ -216,7 +216,7 @@ class SeededCorpusRn05Test {
 	}
 
 	private RAGService service(LLMRouter router) {
-		return new RAGService(embeddings, store, router, new JacksonGroundedAnswerDecoder(), corpusIndex, THRESHOLD);
+		return new RAGService(store, router, new JacksonGroundedAnswerDecoder(), corpusIndex, THRESHOLD);
 	}
 
 }

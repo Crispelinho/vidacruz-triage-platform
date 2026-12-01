@@ -22,7 +22,7 @@ class CorpusIngestionLimitsTest {
 	private final AtomicInteger embeddingCalls = new AtomicInteger();
 
 	private final CorpusIngestionService ingestion = new CorpusIngestionService(
-			new TextChunker(), counting(new FixtureEmbeddingAdapter(16)), new FixtureVectorStoreAdapter(),
+			new TextChunker(), new FixtureVectorStoreAdapter(counting(new FixtureEmbeddingAdapter(16))),
 			new InMemoryClinicalDocumentAdapter());
 
 	private EmbeddingProvider counting(EmbeddingProvider delegate) {

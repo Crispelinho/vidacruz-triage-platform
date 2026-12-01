@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import javax.sql.DataSource;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -36,6 +37,7 @@ import com.vidacruz.clinical.domain.services.GroundingCheck;
 import com.vidacruz.clinical.domain.services.RAGService;
 import com.vidacruz.clinical.domain.services.RagRetrievalService;
 import com.vidacruz.clinical.domain.services.TextChunker;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import com.vidacruz.clinical.infrastructure.adapters.FixtureVectorStoreAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.GeminiEmbeddingAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.InMemoryClinicalDocumentAdapter;
@@ -45,12 +47,14 @@ import com.vidacruz.clinical.infrastructure.adapters.LexicalEmbeddingAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.LlmCallMetrics;
 import com.vidacruz.clinical.infrastructure.adapters.OpenRouterHttpLLMAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
+import com.vidacruz.clinical.infrastructure.adapters.QueryRedactingVectorStoreObservationConvention;
 import com.vidacruz.clinical.infrastructure.adapters.PiiRedactingLLMProvider;
 import com.vidacruz.clinical.infrastructure.adapters.ResilientLLMRouter;
 import com.vidacruz.clinical.infrastructure.adapters.LlmAttemptTracing;
 import io.micrometer.observation.ObservationRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import com.vidacruz.clinical.infrastructure.adapters.SpringAIChatAdapter;
+import com.vidacruz.clinical.infrastructure.adapters.SpringAiPgvectorStore;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
 import com.vidacruz.clinical.infrastructure.metrics.PgvectorSchedulerMetrics;
 
@@ -95,11 +99,36 @@ class RAGConfiguration {
 		return new PgvectorSchedulerMetrics(pgvectorJdbcScheduler, meterRegistry);
 	}
 
+	/**
+	 * Spring AI embedding model over the {@link EmbeddingProvider} port. Named and qualified so it cannot clash with a
+	 * Spring AI auto-configured {@code EmbeddingModel} (embedding auto-configuration is off in {@code application.yaml}).
+	 * It blocks: it only runs inside the bounded {@code pgvector-jdbc} scheduler task of the vector store adapter.
+	 */
+	@Bean
+	@Qualifier("retrievalEmbeddingModel")
+	EmbeddingModel retrievalEmbeddingModel(EmbeddingProvider embeddingProvider, VectorStoreProperties properties) {
+		return new EmbeddingProviderModel(embeddingProvider, properties.dimensions(), properties.embeddingTimeout());
+	}
+
+	/** The Spring AI vector store of the retrieval path, observed through the context's {@link ObservationRegistry}. */
 	@ConditionalOnProperty(name = "clinical.vector-store.mode", havingValue = "pgvector", matchIfMissing = true)
 	@Bean
-	VectorStore pgvectorVectorStoreAdapter(VectorRepository evidenceVectorRepository, Scheduler pgvectorJdbcScheduler,
+	SpringAiPgvectorStore springAiPgvectorStore(VectorRepository evidenceVectorRepository,
+			@Qualifier("retrievalEmbeddingModel") EmbeddingModel retrievalEmbeddingModel,
+			ObjectProvider<ObservationRegistry> observations) {
+		return SpringAiPgvectorStore.builder(evidenceVectorRepository, retrievalEmbeddingModel)
+				.observationRegistry(observations.getIfAvailable(() -> ObservationRegistry.NOOP))
+				// Never export the clinical question as a span tag (db.vector.query.content).
+				.customObservationConvention(new QueryRedactingVectorStoreObservationConvention())
+				.build();
+	}
+
+	@ConditionalOnProperty(name = "clinical.vector-store.mode", havingValue = "pgvector", matchIfMissing = true)
+	@Bean
+	VectorStore pgvectorVectorStoreAdapter(VectorRepository evidenceVectorRepository,
+			SpringAiPgvectorStore springAiPgvectorStore, Scheduler pgvectorJdbcScheduler,
 			PgvectorSchedulerMetrics pgvectorSchedulerMetrics) {
-		return new PgvectorVectorStoreAdapter(evidenceVectorRepository, pgvectorJdbcScheduler,
+		return new PgvectorVectorStoreAdapter(evidenceVectorRepository, springAiPgvectorStore, pgvectorJdbcScheduler,
 				pgvectorSchedulerMetrics::rejected);
 	}
 
@@ -113,8 +142,8 @@ class RAGConfiguration {
 
 	@Bean
 	@ConditionalOnProperty(name = "clinical.vector-store.mode", havingValue = "fixture")
-	VectorStore fixtureVectorStoreAdapter() {
-		return new FixtureVectorStoreAdapter();
+	VectorStore fixtureVectorStoreAdapter(EmbeddingProvider embeddingProvider) {
+		return new FixtureVectorStoreAdapter(embeddingProvider);
 	}
 
 	@Bean
@@ -232,10 +261,10 @@ class RAGConfiguration {
 	}
 
 	@Bean
-	RAGService ragService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMRouter llmRouter,
+	RAGService ragService(VectorStore vectorStore, LLMRouter llmRouter,
 			GroundedAnswerDecoder groundedAnswerDecoder, CorpusIndex corpusIndex, VectorStoreProperties properties,
 			GroundingProperties grounding) {
-		return new RAGService(embeddingProvider, vectorStore, llmRouter, groundedAnswerDecoder, corpusIndex,
+		return new RAGService(vectorStore, llmRouter, groundedAnswerDecoder, corpusIndex,
 				properties.relevanceThreshold(), new GroundingCheck(grounding.toPolicy()));
 	}
 
@@ -245,9 +274,9 @@ class RAGConfiguration {
 	}
 
 	@Bean
-	CorpusIngestionService corpusIngestionService(TextChunker textChunker, EmbeddingProvider embeddingProvider,
+	CorpusIngestionService corpusIngestionService(TextChunker textChunker,
 			VectorStore vectorStore, ClinicalDocumentRepository clinicalDocumentRepository, CorpusIndex corpusIndex) {
-		return new CorpusIngestionService(textChunker, embeddingProvider, vectorStore, clinicalDocumentRepository,
+		return new CorpusIngestionService(textChunker, vectorStore, clinicalDocumentRepository,
 				corpusIndex);
 	}
 
@@ -258,9 +287,9 @@ class RAGConfiguration {
 	}
 
 	@Bean
-	RagRetrievalService ragRetrievalService(EmbeddingProvider embeddingProvider, VectorStore vectorStore,
+	RagRetrievalService ragRetrievalService(VectorStore vectorStore,
 			ClinicalDocumentRepository clinicalDocumentRepository) {
-		return new RagRetrievalService(embeddingProvider, vectorStore, clinicalDocumentRepository);
+		return new RagRetrievalService(vectorStore, clinicalDocumentRepository);
 	}
 
 }

@@ -45,6 +45,7 @@ import com.vidacruz.clinical.domain.services.CorpusIndex;
 import com.vidacruz.clinical.domain.services.RAGService;
 import com.vidacruz.clinical.infrastructure.adapters.JacksonGroundedAnswerDecoder;
 import com.vidacruz.clinical.infrastructure.adapters.LexicalEmbeddingAdapter;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
 import com.vidacruz.clinical.infrastructure.adapters.SpringAIChatAdapter;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
@@ -107,7 +108,8 @@ class GeminiChatVerificationTest {
 				POSTGRES.getUsername(), POSTGRES.getPassword());
 		Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
 		scheduler = Schedulers.newBoundedElastic(2, 10, "gemini-chat-verification");
-		store = new PgvectorVectorStoreAdapter(new VectorRepository(JdbcClient.create(dataSource), DIMENSIONS), scheduler);
+		store = PgvectorVectorStoreAdapter.withPlainStore(new VectorRepository(JdbcClient.create(dataSource), DIMENSIONS),
+				new EmbeddingProviderModel(new LexicalEmbeddingAdapter(DIMENSIONS), DIMENSIONS), scheduler);
 		seedCorpus();
 		corpusIndex = new CorpusIndex();
 		corpusIndex.refresh(store.protocolSections().block());
@@ -262,7 +264,7 @@ class GeminiChatVerificationTest {
 	}
 
 	private static RAGService service() {
-		return new RAGService(new LexicalEmbeddingAdapter(DIMENSIONS), store, router, DECODER, corpusIndex,
+		return new RAGService(store, router, DECODER, corpusIndex,
 				RELEVANCE_THRESHOLD);
 	}
 

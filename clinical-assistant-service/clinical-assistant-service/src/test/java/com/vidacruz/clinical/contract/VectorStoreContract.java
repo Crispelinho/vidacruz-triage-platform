@@ -1,18 +1,24 @@
 package com.vidacruz.clinical.contract;
 
+import static com.vidacruz.clinical.contract.AxisTextEmbeddings.axis;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.vidacruz.clinical.domain.models.EvidenceChunk;
 import com.vidacruz.clinical.domain.models.EvidenceFragment;
+import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
+import com.vidacruz.clinical.domain.ports.ScoredVectorStore;
 import com.vidacruz.clinical.domain.ports.VectorStore;
 
 /**
  * Behavior every {@link VectorStore} implementation must honor. Run against the in-memory fixture and the real
- * pgvector adapter, so the fixture cannot drift from the port's semantics.
+ * pgvector adapter, so the fixture cannot drift from the port's semantics. The stores embed with
+ * {@link AxisTextEmbeddings}, so a query or chunk text selects an exact vector.
  */
 public abstract class VectorStoreContract {
 
@@ -59,7 +65,7 @@ public abstract class VectorStoreContract {
 
 	@Test
 	void similaritySearchOnAnEmptyCorpusIsAnEmptyList() {
-		assertThat(store().similaritySearch(vector(0, -1, 0), 4).block()).isEmpty();
+		assertThat(store().similaritySearch(axis(0), 4).block()).isEmpty();
 	}
 
 	@Test
@@ -72,10 +78,10 @@ public abstract class VectorStoreContract {
 			store().save(fragment).block();
 		}
 
-		List<EvidenceFragment> top3 = store().similaritySearch(vector(0, -1, 0), 3).block();
+		List<EvidenceFragment> top3 = store().similaritySearch(axis(0), 3).block();
 
 		assertThat(top3).extracting(EvidenceFragment::protocol).containsExactly("EXACT", "NEAR", "FAR");
-		assertThat(store().similaritySearch(vector(0, -1, 0), 1).block()).extracting(EvidenceFragment::protocol)
+		assertThat(store().similaritySearch(axis(0), 1).block()).extracting(EvidenceFragment::protocol)
 				.containsExactly("EXACT");
 	}
 
@@ -84,7 +90,42 @@ public abstract class VectorStoreContract {
 		store().save(fragment("A", vector(0, -1, 0))).block();
 		store().save(fragment("B", vector(1, -1, 0))).block();
 
-		assertThat(store().similaritySearch(vector(0, -1, 0), 20).block()).hasSize(2);
+		assertThat(store().similaritySearch(axis(0), 20).block()).hasSize(2);
+	}
+
+	@Test
+	void addEmbedsTheChunkTextAsADocumentAndIsIdempotent() {
+		EvidenceChunk chunk = new EvidenceChunk(UUID.randomUUID(), UUID.randomUUID(), 3, "PROTO-ADD", "Seccion",
+				axis(2));
+
+		store().add(chunk).block();
+		store().add(chunk).block();
+
+		EvidenceFragment stored = store().findById(chunk.id()).block();
+		assertThat(stored).isNotNull();
+		assertThat(stored.embedding()).isEqualTo(vector(2, -1, 0));
+		assertThat(stored.documentId()).isEqualTo(chunk.documentId());
+		assertThat(stored.chunkIndex()).isEqualTo(3);
+		assertThat(stored.protocol()).isEqualTo("PROTO-ADD");
+		assertThat(stored.section()).isEqualTo("Seccion");
+		assertThat(stored.content()).isEqualTo(axis(2));
+		assertThat(store().similaritySearch(axis(2), 5).block()).hasSize(1);
+	}
+
+	@Test
+	void similaritySearchWithScoresReturnsCosineSimilarityClosestFirst() {
+		store().save(fragment("EXACT", vector(0, -1, 0))).block();
+		store().save(fragment("NEAR", vector(0, 1, 0.3f))).block();
+		store().save(fragment("ORTHOGONAL", vector(5, -1, 0))).block();
+
+		List<ScoredEvidenceFragment> scored = ((ScoredVectorStore) store()).similaritySearchWithScores(axis(0), 3)
+				.block();
+
+		assertThat(scored).extracting(result -> result.fragment().protocol()).containsExactly("EXACT", "NEAR",
+				"ORTHOGONAL");
+		assertThat(scored.get(0).score()).isCloseTo(1.0d, within(1e-6));
+		assertThat(scored.get(1).score()).isCloseTo(1d / Math.sqrt(1.09d), within(1e-6));
+		assertThat(scored.get(2).score()).isCloseTo(0.0d, within(1e-6));
 	}
 
 }

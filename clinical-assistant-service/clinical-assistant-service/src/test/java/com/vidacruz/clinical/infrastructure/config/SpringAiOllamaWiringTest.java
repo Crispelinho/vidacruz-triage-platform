@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.embedding.EmbeddingModel;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -99,7 +100,9 @@ class SpringAiOllamaWiringTest {
 			assertThat(context).hasSingleBean(OllamaChatModel.class).hasSingleBean(GoogleGenAiChatModel.class)
 					.hasSingleBean(OpenAiChatModel.class);
 			assertThat(context.getBeansOfType(ChatClient.class)).hasSize(3);
-			assertThat(context.getBeansOfType(EmbeddingModel.class)).isEmpty();
+			// No auto-configured EmbeddingModel: the only one is the retrieval model over the EmbeddingProvider port.
+			assertThat(context.getBeansOfType(EmbeddingModel.class)).containsOnlyKeys("retrievalEmbeddingModel");
+			assertThat(context.getBean("retrievalEmbeddingModel")).isInstanceOf(EmbeddingProviderModel.class);
 
 			NamedLLMProvider node = context.getBean("ollamaNode", NamedLLMProvider.class);
 			assertThat(node).isInstanceOf(SpringAIChatAdapter.class);

@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.vidacruz.clinical.contract.AxisTextEmbeddings;
 import com.vidacruz.clinical.domain.models.EvidenceFragment;
 
 import reactor.test.StepVerifier;
@@ -14,7 +15,9 @@ import reactor.test.StepVerifier;
 /** Fixture-specific behavior; the shared port semantics live in {@code VectorStoreContract}. */
 class FixtureVectorStoreAdapterTest {
 
-	private final FixtureVectorStoreAdapter store = new FixtureVectorStoreAdapter();
+	private static final int DIMENSIONS = 2;
+
+	private final FixtureVectorStoreAdapter store = new FixtureVectorStoreAdapter(new AxisTextEmbeddings(DIMENSIONS));
 
 	private static EvidenceFragment fragment(UUID documentId, int chunk, float... embedding) {
 		return EvidenceFragment.create(documentId, chunk, "PROTO-001", "Seccion", "texto", embedding);
@@ -30,7 +33,7 @@ class FixtureVectorStoreAdapterTest {
 		store.save(updated).block();
 
 		assertThat(store.findById(original.id()).block()).isEqualTo(updated);
-		assertThat(store.similaritySearch(new float[] { 0f, 1f }, 10).block()).hasSize(1);
+		assertThat(store.similaritySearch(AxisTextEmbeddings.axis(1), 10).block()).hasSize(1);
 	}
 
 	@Test
@@ -44,14 +47,14 @@ class FixtureVectorStoreAdapterTest {
 			store.save(f).block();
 		}
 
-		assertThat(store.similaritySearch(new float[] { 1f, 0f }, 3).block()).containsExactly(c, b, a);
+		assertThat(store.similaritySearch(AxisTextEmbeddings.axis(0), 3).block()).containsExactly(c, b, a);
 	}
 
 	@Test
 	void fragmentsWithAnotherDimensionAreNotCandidates() {
 		store.save(fragment(UUID.randomUUID(), 0, 1f, 0f, 0f)).block();
 
-		assertThat(store.similaritySearch(new float[] { 1f, 0f }, 4).block()).isEmpty();
+		assertThat(store.similaritySearch(AxisTextEmbeddings.axis(0), 4).block()).isEmpty();
 	}
 
 	@Test
@@ -59,12 +62,12 @@ class FixtureVectorStoreAdapterTest {
 		EvidenceFragment only = fragment(UUID.randomUUID(), 0, 1f, 0f);
 		store.save(only).block();
 
-		assertThat(store.similaritySearch(new float[] { 0f, 0f }, 4).block()).containsExactly(only);
+		assertThat(store.similaritySearch(AxisTextEmbeddings.zero(), 4).block()).containsExactly(only);
 	}
 
 	@Test
 	void nonPositiveTopKIsAnError() {
-		StepVerifier.create(store.similaritySearch(new float[] { 1f }, 0))
+		StepVerifier.create(store.similaritySearch(AxisTextEmbeddings.axis(0), 0))
 				.expectError(IllegalArgumentException.class)
 				.verify();
 	}
