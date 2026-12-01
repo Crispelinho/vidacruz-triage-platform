@@ -26,7 +26,8 @@ The repository-level secret list shows the same seven names with earlier update 
 
 - No secret value was printed, copied into a file, or used outside GitHub Actions during this review. Commands used `gh secret list`, which returns names and timestamps only.
 - A prior credential scan in run `46091452672` reported zero matches and is recorded in [`openrouter-chat-verification.md`](openrouter-chat-verification.md). This record does not repeat that scan.
-- Repo history and built images have **not** been fully scanned in this session. `trivy` is not installed on this workstation and `docker scan` is unavailable, so the image-scan item remains open.
+- Repo history and built images were scanned for secrets with gitleaks 8.30.1 and trivy 0.76.2: 0 secret findings. See [`secret-scanner-gitleaks-trivy.md`](secret-scanner-gitleaks-trivy.md) and [`secret-scan-repo-history-images.md`](secret-scan-repo-history-images.md). trufflehog was not run. The trivy CVE findings are a separate risk and are not counted as secret findings here.
+- A later gitleaks re-run on `origin/develop` `c38e15a` (2026-11-30) and the classification of its 46 history findings are in [`../20261130/secret-scan-rescan-develop-c38e15a.md`](../20261130/secret-scan-rescan-develop-c38e15a.md) and [`../20261130/secret-scan-history-classification.md`](../20261130/secret-scan-history-classification.md). Both report no active secret.
 
 ## Outcome
 
