@@ -1,0 +1,42 @@
+Azure state before stop, captured 2026-12-01T10:38:05Z
+Deploy run 46623180259 (workflow_dispatch, success), commit 5d51c8e
+
+== deployments
+clinical-assistant-service ready=2/2 <registry>/clinical-assistant-service:5d51c8ea400a7e0c59a64560dff91c02a6a9b005
+jaeger ready=1/1 jaegertracing/jaeger:2.20.0
+triage-service ready=2/2 <registry>/triage-service:5d51c8ea400a7e0c59a64560dff91c02a6a9b005
+== jaeger args, env, resources
+["--set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=5000"]
+[{"name":"GOMEMLIMIT","value":"400MiB"}]
+{"limits":{"memory":"512Mi"},"requests":{"cpu":"100m","memory":"256Mi"}}
+== pods
+NAME                                          READY   STATUS      RESTARTS   AGE
+clinical-assistant-service-7d85485875-bhtcb   1/1     Running     0          28m
+clinical-assistant-service-7d85485875-c9xvs   1/1     Running     0          28m
+jaeger-79c6c5cb5c-khgmk                       1/1     Running     0          32m
+kafka-0                                       1/1     Running     0          5h35m
+kafka-topic-init-wrm4w                        0/1     Completed   0          23h
+redis-0                                       1/1     Running     0          23h
+triage-service-658bd85bdf-9f42t               1/1     Running     0          28m
+triage-service-658bd85bdf-csn86               1/1     Running     0          28m
+== memory
+NAME                                          CPU(cores)   MEMORY(bytes)   
+clinical-assistant-service-7d85485875-bhtcb   13m          413Mi           
+clinical-assistant-service-7d85485875-c9xvs   9m           412Mi           
+jaeger-79c6c5cb5c-khgmk                       3m           37Mi            
+kafka-0                                       11m          481Mi           
+redis-0                                       11m          3Mi             
+triage-service-658bd85bdf-9f42t               11m          364Mi           
+triage-service-658bd85bdf-csn86               8m           371Mi           
+== second Newman run
+Requests: total=31 failed=0 pending=0
+Assertions: total=70 failed=0 pending=0
+Result: PASS
+== error bodies seen live
+assistant 400 INVALID_REQUEST keys: code, correlationId, errors (empty), message
+assistant 401 and triage 401 keys: code, correlationId, message
+== stop (requested by the owner, after the runs above)
+az aks stop and az postgres flexible-server stop, 2026-12-01 10:39:12Z to 10:43:26Z, both exit 0
+AKS powerState=Stopped (provisioningState Succeeded); PostgreSQL state=Stopped
+Public health URL after the stop: no response within 20 s
+Nothing was deleted. Azure warned that the PostgreSQL server starts again automatically after 7 days.
