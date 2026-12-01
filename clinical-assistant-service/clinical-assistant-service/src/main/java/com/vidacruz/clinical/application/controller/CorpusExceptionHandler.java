@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ServerWebExchange;
 
 import com.vidacruz.clinical.application.dto.ErrorResponseDTO;
+import com.vidacruz.clinical.domain.exceptions.CorpusIngestionQuotaExceededException;
 import com.vidacruz.clinical.domain.exceptions.InvalidCorpusRequestException;
 import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 
@@ -23,6 +24,15 @@ public class CorpusExceptionHandler {
 		String correlationId = CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(RAGExceptionHandler.CORRELATION_HEADER));
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 				.body(new ErrorResponseDTO("INVALID_REQUEST", ex.getMessage(), correlationId));
+	}
+
+	/** B-4: the API key has used its ingestion quota for this window. The message names no document or key. */
+	@ExceptionHandler(CorpusIngestionQuotaExceededException.class)
+	ResponseEntity<ErrorResponseDTO> ingestionQuotaExceeded(CorpusIngestionQuotaExceededException ex,
+			ServerWebExchange exchange) {
+		String correlationId = CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(RAGExceptionHandler.CORRELATION_HEADER));
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.body(new ErrorResponseDTO("INGESTION_QUOTA_EXCEEDED", ex.getMessage(), correlationId));
 	}
 
 	/**

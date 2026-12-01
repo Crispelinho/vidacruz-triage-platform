@@ -28,7 +28,7 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 | PostgreSQL (triage) | `localhost:5432` | `triage_app` / `triage_local` |
 | PostgreSQL + pgvector (assistant) | `localhost:5433` | `assistant_app` / `assistant_local` |
 | Kafka | `localhost:9092` | topic `triaje.eventos` |
-| Redis | `localhost:6379` | urgency projection |
+| Redis | `localhost:6379` | `REDIS_PASSWORD` (default `redis_local`, AUTH required); urgency projection |
 | Prometheus | `http://localhost:9090` | scraper sends the demo keys |
 | Grafana | `http://localhost:3000` | anonymous viewer; local admin password `admin-local` |
 | Jaeger | `http://localhost:16686` | local traces from both services |
@@ -48,6 +48,10 @@ curl -s http://localhost:8081/triage/alertas \
 ```
 
 Missing or wrong keys return `401` with `{"code":"UNAUTHORIZED","message":"Invalid or missing X-API-Key header","correlationId":"..."}`. Keys come from `TRIAGE_API_KEY` / `ASSISTANT_API_KEY`. The values above are Docker Compose defaults for localhost only: the services themselves have no default and refuse to start without a key. See `docs/adr/ADR-07-authentication-api-key.md`.
+
+### Error body
+
+Both services answer errors with the same JSON keys: `code`, `message`, `correlationId`, `errors` (always present, an empty array when there is no field detail) and `field` (present only when set). Each entry in `errors` has `campo` and `mensaje`, the triage service's naming. The codes are per service and unchanged: triage uses `VALIDATION_ERROR` for invalid input, the clinical service uses `INVALID_REQUEST`. The clinical service does not yet produce field-level entries, so its `errors` is empty. Malformed JSON returns `400` with the same keys in both services. The `X-Correlation-Id` header is echoed only when it matches `[A-Za-z0-9._-]{1,128}`; otherwise the service generates a UUID (B-3).
 
 ### API keys and scopes
 
@@ -149,14 +153,14 @@ Owner decisions from the [2026-11-27 security review](docs/audits/20261127/secur
 | A-2 | Reserve protocol codes and add a `trusted` flag to ingested documents, so an ingested document cannot impersonate an official protocol citation |
 | A-3 | Kafka SASL_SSL and event signing; enforce the NetworkPolicies (Azure CNI powered by Cilium) |
 | A-4 | One least-privilege PostgreSQL user per service, `sslmode=verify-full` and private networking instead of `publicNetworkAccess: Enabled` |
-| B-1 (partial) | Redis password (`requirepass`) in Compose and in the clinical service configuration. Compose ports are bound to `127.0.0.1` through `BIND_ADDRESS`; the Grafana default `admin-local` is documented as local-only |
+| B-1 (closed) | Redis requires AUTH in Compose (`REDIS_PASSWORD`, local default for the one-command run), AKS and `k8s/local`. Compose ports are bound to `127.0.0.1` through `BIND_ADDRESS`; the Grafana default `admin-local` is documented as local-only |
 | CI/CD secrets | After the next `develop` → `main` release, delete the repository-level copies of the seven secrets (already inside `azure`) and the empty `gemini-verification` and `openrouter-verification` environments. Not done earlier on purpose: on `main`, `deploy.yml` already reads them from `azure`, but the two real-provider verifications still use the old environments and would lose `GEMINI_API_KEY` / `OPENROUTER_API_KEY` |
 
 ## Known limits
 
 - **Deployment artifacts.** The AKS manifests live in `triage-service/deployment/k8s/`, `clinical-assistant-service/deployment/k8s/` and `infra/k8s/`; the Azure IaC is in `infra/azure/`, and the CI/deploy workflows are in `.github/workflows/`. The validated target is recorded in [ADR-12](docs/adr/ADR-12-aks-deployment.md). No credentials are stored here, and local traces still go to the Jaeger container.
 - **Azure deployment status.** Submission URL provided: `https://<public-host>/docs/triage/swagger-ui/index.html#/Pacientes/registrarPaciente`. An unauthenticated probe to the Swagger UI returned `401`, which indicates the gateway and API-key filter are reachable; authenticated API verification requires the `X-API-Key` shared through a secure channel (**do not commit keys**). Historical deployment evidence is in [`docs/operations/despliegue-azure-y-pruebas.md`](docs/operations/despliegue-azure-y-pruebas.md). Availability can change because the environment is cost-controlled; to reproduce, run `infra/azure/provision.ps1` and then the `deploy.yml` workflow. A new deployment gets a new DNS suffix, so the URL changes.
-- **Corpus ingestion limits (B-4).** `POST /clinical/corpus` rejects a document over **64,000 characters** and one that splits into more than **64 chunks** (default chunker: 512 words, 50% overlap). Both checks run before the first embedding call, so a rejected document costs nothing and returns 400 `INVALID_REQUEST`. The constants are `CorpusIngestionService.MAX_CONTENT_LENGTH` and `MAX_CHUNKS_PER_DOCUMENT`. A per-key ingestion quota is not implemented; it is still a deferred improvement.
+- **Corpus ingestion limits (B-4).** `POST /clinical/corpus` rejects a document over **64,000 characters** and one that splits into more than **64 chunks** (default chunker: 512 words, 50% overlap). Both checks run before the first embedding call, so a rejected document costs nothing and returns 400 `INVALID_REQUEST`. The constants are `CorpusIngestionService.MAX_CONTENT_LENGTH` and `MAX_CHUNKS_PER_DOCUMENT`. Each API key may ingest **60 documents per hour** by default (`CLINICAL_CORPUS_INGESTION_QUOTA_MAX_PER_HOUR`); a refused request returns 429 `INGESTION_QUOTA_EXCEEDED`. The counter lives in each replica's memory, so with several replicas the effective limit is up to that number times the replica count; a shared counter in Redis is the follow-up.
 - **RF-04 compatibility alias.** `POST /rag` remains available as a compatibility alias for existing clients; new clients should use `POST /asistente/consulta`.
 - **RF-04 provider.** The default chain targets Ollama at `http://ollama:11434`; the `ollama` Compose profile does not auto-pull a model. Without a reachable provider, expect the fixed 503 notice.
 - **SSE and browsers.** `EventSource` cannot send `X-API-Key`. Use streaming `fetch` with the header, `curl -N`, or a backend proxy (ADR-15).
