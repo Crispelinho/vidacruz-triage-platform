@@ -24,6 +24,5 @@ Images were **not** re-scanned in this run. The local images in the 2026-11-28 i
 
 `clinical-assistant-service/.../config/JdbcConfigurationTest.java` (commit `d515285`, PR #270) sets `spring.datasource.password=unused`. It is a test value for a unit test that does not connect to a database. It is not a credential. The pattern scan reports it as `azure_sql_password` because it matches `password=` with six or more characters.
 
-All other hits are the same files and classes as in the 2026-11-28 record: placeholders, documentation examples, test fixtures, variable references and base-image files. The history total (33) equals the earlier pass-A total (32) plus this one hit.
-
+All other hits are the same files and classes as in the 2026-11-28 record: placeholders, documentation examples, test fixtures, variable references and base-image files.
 The per-finding classification of the 46 merge-diff findings is in [`secret-scan-history-classification.md`](secret-scan-history-classification.md).

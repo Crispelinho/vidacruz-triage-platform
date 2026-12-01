@@ -93,5 +93,5 @@ Notes:
 ## Limits
 
 - Read-only: no change to `develop` and no Azure or GitHub secret access.
-- Only the history of `origin/develop` ∪ `origin/main` was classified. Other branches and the working tree are covered by `secret-scan.md`, not here.
-- Classes (a) and (b) are judgements from the value's prefix and location. They do not prove a value is absent from Azure or GitHub. That needs the owner's check listed in `secret-scan.md`.
+- Only the history of `origin/develop` ∪ `origin/main` was classified. The working tree of `origin/develop` is covered by [`../20261130/secret-scan-rescan-develop-c38e15a.md`](secret-scan-rescan-develop-c38e15a.md) and the 2026-11-28 records. Other remote branches were not scanned.
+- Classes (a) and (b) are judgements from the value's prefix and location. They do not prove a value is absent from Azure or GitHub. That needs a known-value check against the Azure and GitHub values, which has not been done. It requires salted hashes supplied by the owner, and no record in these folders reports it as completed.
