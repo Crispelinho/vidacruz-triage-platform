@@ -17,7 +17,9 @@ import promtool
 
 COMPOSE = (promtool.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 OVERLAY = (promtool.ROOT / "k8s/local/local-jaeger.yaml").read_text(encoding="utf-8")
+AKS = (promtool.ROOT / "infra/k8s/jaeger.yaml").read_text(encoding="utf-8")
 IMAGE = re.compile(r"image:\s*(jaegertracing/jaeger:\S+)")
+TRACE_CAP = "--set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=5000"
 
 
 def docker(*args):
@@ -43,6 +45,13 @@ class PinnedJaeger(unittest.TestCase):
         # Releases before 2.21 declare only a user, so the group has to be set by whoever runs them.
         self.assertRegex(COMPOSE, r'image: jaegertracing/jaeger:\S+\n\s+user: "10001:10001"')
         self.assertIn("runAsGroup: 10001", OVERLAY)
+
+    def test_bounds_the_in_memory_traces_below_the_memory_limit(self):
+        # The default keeps 100000 traces, which gets the pod OOMKilled at 512Mi and loses every trace.
+        for manifest in (AKS, OVERLAY):
+            self.assertIn(TRACE_CAP, manifest)
+            self.assertRegex(manifest, 'name: GOMEMLIMIT[^a-z]+value: "400MiB"')
+            self.assertIn("memory: 512Mi", manifest)
 
     @staticmethod
     def status(url):
