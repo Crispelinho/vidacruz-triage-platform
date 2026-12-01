@@ -40,3 +40,13 @@ az aks stop and az postgres flexible-server stop, 2026-12-01 10:39:12Z to 10:43:
 AKS powerState=Stopped (provisioningState Succeeded); PostgreSQL state=Stopped
 Public health URL after the stop: no response within 20 s
 Nothing was deleted. Azure warned that the PostgreSQL server starts again automatically after 7 days.
+== later restart and second stop (another session of the same day)
+Azure activity log: PostgreSQL start succeeded 10:56:36Z, AKS start succeeded 11:00:20Z
+That session reran R-06 on the restarted cluster: report timestamp 11:10:15Z, TOTAL=13 PASS=13 FAIL=0.
+It also reports that an earlier R-06 run of its own was cut by the first stop.
+Second stop: AKS stop started 11:23:54Z, PostgreSQL stop started 11:24:01Z; both read Stopped at 11:27:39Z
+== Jaeger screenshots (trace id 7c2e9b41d8a64f30b5e7c1a9f2d6b845, a fixed id that each R-06 run reuses)
+azure-develop-5d51c8e-jaeger-trace.jpg        trace start 10:13:47Z, the R-06 run recorded in azure-develop-5d51c8e-r6.txt
+azure-develop-5d51c8e-jaeger-trace-rerun.jpg  trace start 11:02:50Z, the rerun after the restart
+Both show 7 spans, 2 services and the Jaeger "Incomplete" warning; the cause of the warning was not investigated.
+Screenshot times are shown in local time (UTC-5).
