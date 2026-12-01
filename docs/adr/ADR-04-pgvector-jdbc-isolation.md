@@ -1,69 +1,109 @@
 # ADR-04: Vector store and JDBC isolation for the Clinical Assistant
 
-- **Status:** Proposed. Not accepted. Option A is the proposed route. Implementation note (2026-11-27): the active adapter is `PgvectorVectorStoreAdapter` over the repository's own `VectorRepository` with `JdbcClient`, Flyway owns the schema (V3/V4/V6) and TST-RXN passed; reconciling that implementation with Option A requires a decision, so this ADR is not promoted. Load note (2026-11-30):
-  - The p95 latency gate is met for every measured corpus size, from 3 to 10,000 fragments. Two changes got it there: V7 stores the vectors inline, and the nearest-neighbour query computes its projection only on the `LIMIT` rows.
-  - Saturation returns a 503 `RETRIEVAL_SATURATED` and is visible in the `pgvector.jdbc.scheduler.*` metrics.
-  - The queue is capped at 25 tasks per thread, 104 in total. See [Verification](#verification) and [pgvector-load.md](../audits/20261129/pgvector-load.md).
-- **Date:** 2026-11-25
-- **Deciders:** developer (pending)
-- **Scope:** C-06 retrieval path of `POST /asistente/consulta`. This ADR chooses the vector store access model and how the blocking JDBC call is isolated. It does not choose the LLM or embedding provider (ADR-05), and it does not define the relevance gate or citation validation (RN-05, R-10, C-06).
-- **Related:** DER-06, TC-11, TC-12, NFR-01, NFR-08, R-03, G-14, G-15, G-19, CA-G-18, DEC-06, DEC-07, ADR-05, TST-RXN, TST-RAG in [clinical-assistant-service.md](../services/clinical-assistant-service.md) and [requirements.md](../requirements.md)
+- **Status:** Proposed, amended 2026-12-01. Not accepted.
+  - The amendment replaces the proposed route. Option A (Spring AI `PgVectorStore`) is the original 2026-11-25 proposal. It was not implemented, and it is now recorded as not adopted.
+  - The proposed decision is now Option D: the repository's own `VectorRepository` over `JdbcClient` and pgvector SQL, behind reactive domain ports, on a dedicated bounded scheduler. That is the code that runs.
+  - The amendment does not accept the ADR. Acceptance still needs the developer's decision, recorded under D-ADR-FORMAL. See [Amendment record](#amendment-record-2026-12-01).
+- **Date:** 2026-11-25. Amended 2026-12-01.
+- **Deciders:** developer (pending acceptance of the amended decision)
+- **Scope:** the C-06 retrieval path of `POST /asistente/consulta`.
+  - This ADR chooses the vector store access model and how the blocking JDBC call is isolated.
+  - It does not choose the LLM or embedding provider (ADR-05).
+  - It does not define the relevance gate or citation validation (RN-05, R-10, C-06).
+- **Related:** DER-06, TC-11, TC-12, NFR-01, NFR-08, R-03, R-05, G-14, G-15, G-19, CA-G-18, DEC-06, DEC-07, DEC-10, ADR-05, TST-RXN, TST-RAG in [clinical-assistant-service.md](../services/clinical-assistant-service.md) and [requirements.md](../requirements.md)
 
 ## Context
 
-TC-11 fixes the Spring AI 1.x line, and DER-06 records that its pgvector store is JDBC-based. The service analysis reads the 1.1.1 `VectorStore` methods (`similaritySearch`, `add`, `delete`) as synchronous, without `Mono` or `Flux`; the API signatures must still be verified against the pinned artifacts in the spike. Calling them on a Netty event-loop thread would violate NFR-01. R-03 rates this as a medium-probability performance risk.
+TC-11 fixes the Spring AI 1.x line, and DER-06 records that its pgvector store is JDBC-based. When this ADR was proposed, the service analysis read the Spring AI `VectorStore` methods (`similaritySearch`, `add`, `delete`) as synchronous, without `Mono` or `Flux`. Calling a blocking JDBC API on a Netty event-loop thread would violate NFR-01. R-03 rates this as a medium-probability performance risk.
 
-The skeleton has an R2DBC stack and a pgvector starter, but no JDBC URL or JDBC driver. The Assistant database also holds `DocumentoClinico` through R2DBC, so two connection pools would coexist on the same PostgreSQL database. There is no cross-store transaction between the document and vector tables, which makes ingestion idempotency necessary.
+The skeleton had an R2DBC stack and a pgvector starter, but no JDBC URL or JDBC driver. The Assistant database also holds the clinical document registry, so two connection pools coexist on the same PostgreSQL database. There is no cross-store transaction between the document and vector tables, which makes ingestion idempotency necessary.
 
-At the time of this proposal the schema owner was undecided: Flyway under TC-12 or Spring AI's table creation at startup (G-14). The implementation note in the status line records the later outcome: Flyway owns the schema. The table layout, metadata keys and ANN index type were defined under G-15 in migrations V3/V4/V6. The embedding dimension and distance metric are decided jointly with ADR-05, because changing the embedding model later requires re-ingesting the whole corpus.
+At the time of the proposal the schema owner was undecided: Flyway under TC-12, or Spring AI's table creation at startup (G-14). Flyway owns the schema. The table layout, the ANN index and the distance metric are defined under G-15 in migrations V3 to V7. The embedding dimension (768) and the embedding provider are decided with ADR-05, because changing the embedding model requires re-ingesting the whole corpus.
+
+ADR-05 keeps retrieval embeddings on the service's own `EmbeddingProvider` port and deliberately defines no Spring AI `EmbeddingModel`. Spring AI's `PgVectorStore` requires an `EmbeddingModel`, so `PgVectorStoreAutoConfiguration` is excluded in `application.yaml`. This is the main reason Option A was not implemented.
 
 ## Decision drivers
 
 - NFR-01: no blocking call on the request path, demonstrated with BlockHound (TST-RXN).
 - A bounded queue: overload fails fast instead of queueing without limit.
-- A JDBC pool sized independently from the R2DBC pool.
+- A JDBC pool sized from the scheduler and separate from the R2DBC pool.
 - Flyway owns the schema; ingestion is idempotent and off the request path.
 - The vector data stays in the Assistant database under DEC-10.
-- The choice is reversible without rewriting the domain port.
+- The choice is reversible without rewriting the domain ports.
+- Embeddings come from the `EmbeddingProvider` port chosen under ADR-05, not from a Spring AI `EmbeddingModel`.
 
 ## Alternatives considered
 
 | Option | Description | Pros | Cons | Status / why not chosen |
 |---|---|---|---|---|
-| **A. Spring AI `PgVectorStore` behind a reactive port on a dedicated bounded scheduler** | The domain depends on `Mono<List<RetrievedChunk>>`; an adapter calls the store inside `Mono.fromCallable(...)` on a dedicated bounded elastic scheduler with a separate JDBC pool if the pinned API is synchronous; Flyway owns the schema, and Spring AI auto-creation is the rejected counterpart under TC-12 | Keeps the Spring AI abstraction and ingestion helpers; satisfies NFR-01 by isolation; small custom surface | One blocking thread per in-flight retrieval; pool and queue sizing must be measured; needs mapping between Spring AI's table and `FragmentoDocumental` | **Proposed**, not rejected. Acceptance depends on the spike and BlockHound evidence |
-| **B. Custom R2DBC retrieval adapter with pgvector SQL** | Run `embedding <=> :query` directly through R2DBC against the `FragmentoDocumental` table | No JDBC on the request path; one pool; explicit control of table and query | Loses the Spring AI store abstraction and ingestion helpers; requires custom vector serialization and result mapping; more code to maintain | Kept as the escape hatch if the spike fails. Not selected now because the cost is higher than isolating the existing store |
-| **C. External vector service** | Move pgvector storage and search to a separate service or managed vector database | Removes JDBC from this service entirely; independent scaling | Adds a network boundary, a second data store and a new failure mode; conflicts with DEC-10, which keeps vector data with the Assistant, and complicates the Azure perimeter | Rejected: the boundary is not justified for this scope |
+| **A. Spring AI `PgVectorStore` behind a reactive port on a dedicated bounded scheduler** | An adapter calls Spring AI's store inside `Mono.fromCallable(...)` on a bounded elastic scheduler with a separate JDBC pool. Flyway owns the schema. | Keeps the Spring AI abstraction and its ingestion helpers. Satisfies NFR-01 by isolation. Small custom surface. | `PgVectorStore` needs a Spring AI `EmbeddingModel`, which conflicts with the `EmbeddingProvider` port chosen under ADR-05. Its document and metadata model must be mapped to `EvidenceFragment`. It gives no control over the nearest-neighbour SQL. | **Not adopted (amended 2026-12-01).** Proposed on 2026-11-25 but never implemented. Its isolation design (bounded scheduler, separate pool, Flyway-owned schema) is kept in Option D. |
+| **B. Custom R2DBC retrieval adapter with pgvector SQL** | Run `embedding <=> :query` directly through R2DBC. | No JDBC on the request path. One pool. Explicit control of the table and the query. | Needs custom vector serialization and result mapping over R2DBC, and was never spiked. | Not chosen. Option D already has the same control over SQL with less custom code. Kept as the escape hatch if JDBC isolation stops meeting the load gate. |
+| **C. External vector service** | Move pgvector storage and search to a separate service or a managed vector database. | Removes JDBC from this service. Scales independently. | Adds a network boundary, a second data store and a new failure mode. Conflicts with DEC-10, which keeps vector data with the Assistant. Complicates the Azure perimeter. | Rejected: the boundary is not justified for this scope. |
+| **D. Own JDBC repository with pgvector SQL behind reactive ports on a dedicated bounded scheduler** | `VectorRepository` runs pgvector SQL through Spring's `JdbcClient`. `PgvectorVectorStoreAdapter` implements the domain `VectorStore` and `ScoredVectorStore` ports and isolates every call on a bounded scheduler with its own Hikari pool. Flyway owns the schema. | No dependency on a Spring AI `EmbeddingModel`. Full control of the SQL, which the load fix needed (F-1b). Domain and C-06 depend only on reactive ports. Measured and observable. | The repository, the row mapping and the vector text conversion are this service's own code. One blocking thread per in-flight retrieval. | **Proposed (amended 2026-12-01).** This is the implemented design. |
 
 ## Decision
 
-**Proposed: Option A.** The retrieval port has a reactive signature, for example `Mono<List<RetrievedChunk>> retrieve(String query, int k)`. `PgVectorRetrievalAdapter` calls the store inside `Mono.fromCallable(...)` on a dedicated bounded elastic scheduler named for pgvector JDBC if the pinned API is synchronous; the spike verifies the signature before implementation. The JDBC pool is sized to the scheduler thread count and is monitored separately from the R2DBC pool. Flyway owns the schema; Spring AI table auto-creation is disabled; the table is mapped to `FragmentoDocumental` with the column names, metadata keys and ANN index defined under G-15. Ingestion runs at startup or as an operator action on its own scheduler, and re-running it must not duplicate chunks. The embedding model and its dimension come from ADR-05; the ANN index type and distance metric are defined here together with that dimension under G-15. Queue saturation is a retrieval failure owned by C-06 and G-05; ADR-09 covers only the LLM breaker and timeout. This is a proposal, not an accepted decision.
+**Proposed: Option D.** This ADR is not yet accepted.
+
+**Ports.** The domain depends on reactive ports only:
+- `VectorStore` and `ScoredVectorStore`: save, find, delete, `similaritySearch` and `similaritySearchWithScores`, all returning `Mono`.
+- `ClinicalDocumentRepository`: the document registry.
+
+Callers pass query embeddings produced by the ADR-05 `EmbeddingProvider`. No Spring AI vector store class appears in the domain or in C-06.
+
+**Adapters.**
+- `PgvectorVectorStoreAdapter` and `JdbcClinicalDocumentAdapter` are the JDBC adapters.
+- Both run every blocking call through `BoundedJdbcCalls`, which uses `Mono.fromCallable(...).subscribeOn(scheduler)` on one dedicated scheduler.
+- The scheduler is `Schedulers.newBoundedElastic(thread-cap, queued-task-cap, "pgvector-jdbc")`. Its settings are `clinical.vector-store.scheduler.thread-cap` (default 4) and `queued-task-cap`, which is 25 per backing thread (104 tasks in total).
+- `VectorRepository` runs the nearest-neighbour query through `JdbcClient`. `NEAREST_SQL` orders and limits in a subquery, and casts and scores only the rows it keeps.
+
+**Pool.**
+- `JdbcConfiguration` declares the JDBC `DataSource` explicitly, because Spring Boot skips JDBC auto-configuration when R2DBC is present (G-14).
+- Its Hikari pool is `thread-cap + 1`, derived from the scheduler property. The R2DBC pool is separate and has its own limit.
+
+**Schema.**
+- Flyway owns the schema: V3 to V7, with an HNSW `vector_cosine_ops` index, `vector(768)`, and `STORAGE PLAIN` from V7.
+- `PgVectorStoreAutoConfiguration` is excluded, so Spring AI neither creates nor reads the table.
+
+**Saturation.**
+- When the scheduler rejects a retrieval call, `RetrievalCapacityExceededException` is raised.
+- It maps to 503 `RETRIEVAL_SATURATED` on `/asistente/consulta` and `/clinical/corpus/retrieve`, and is counted in `pgvector.jdbc.scheduler.rejected`. On `/asistente/consulta` it is also counted as `assistant.answers{outcome="retrieval_saturated"}`.
+- Queue saturation is a retrieval failure owned by C-06 and G-05. ADR-09 covers only the LLM breaker and timeout.
+
+**Ingestion.**
+- Ingestion runs off the request path. It uses `concatMap`, so it holds at most one scheduler task at a time.
+- Re-running it does not duplicate documents (`saveIfAbsent`).
+- It shares the retrieval scheduler instead of having one of its own. That is safe because it uses only one task slot.
 
 ## Consequences
 
-- Positive: NFR-01 is preserved without rewriting the domain around a synchronous API; the Spring AI ingestion helpers remain available.
-- Negative: the design still consumes one blocking thread per retrieval. Under load the queue fills and requests fail, so the failure behavior must be explicit.
-- C-06 depends only on the reactive retrieval port, not on Spring AI classes.
+- Positive: NFR-01 is preserved by isolation, and the domain stays free of Spring AI and JDBC types.
+- Positive: the service controls the nearest-neighbour SQL. This control was needed to meet the load gate below 1,800 fragments (F-1b).
+- Positive: saturation is explicit (a 503 with its own code) and observable (`pgvector.jdbc.scheduler.*`, plus two Prometheus alerts).
+- Negative: the design still holds one blocking thread per in-flight retrieval. Past 104 tasks, requests fail fast with 503.
+- Negative: the repository, the row mapping and the vector text conversion are owned code. The Spring AI ingestion helpers are not used.
+- Negative (follow-up): `spring-ai-starter-vector-store-pgvector` is still declared in `build.gradle.kts`, and the `spring.ai.vectorstore.pgvector.*` keys are still in `application.yaml`, although the auto-configuration is excluded and nothing uses them. Removing both is a separate code change. This amendment does not make it.
 - C-01 and DEC-10 keep vector data in the Assistant database; no new store is introduced.
-- ADR-05 fixes the embedding dimension used by the Flyway column and the ANN index.
-- Retrieval failure responses stay with C-06 and G-05; ADR-09 owns only the LLM breaker and timeout.
+- ADR-05 fixes the embedding provider and dimension used by the Flyway column and the ANN index.
 
 ## Risks and mitigations
 
-- **R-03 (JDBC blocking):** isolate on the bounded scheduler, keep the queue bounded, and measure latency. Residual risk remains until TST-RXN passes.
-- **R-05 (version drift):** pin Spring AI 1.1.1 under DEC-12 and verify compatibility before the first build (CA-G-18).
-- **G-14 (startup coexistence):** spike the R2DBC and JDBC auto-configuration on the same database before implementation.
-- **G-15 (table layout):** define columns, metadata keys, ANN index and distance metric in the migration, and verify the `VectorStore` signatures against the pinned 1.1.1 artifacts.
-- **G-19 (test infrastructure):** add Testcontainers and BlockHound before the verification tests can run.
+- **R-03 (JDBC blocking):** mitigated. Calls are isolated on the bounded scheduler with a bounded queue, and latency is measured (see Verification). TST-RXN passed.
+- **R-05 (version drift):** the Spring AI BOM is pinned at 1.1.8 in `build.gradle.kts`, not 1.1.1. Option D does not call the Spring AI vector store API, so this ADR does not depend on that version.
+- **G-14 (startup coexistence):** resolved. `JdbcConfiguration` declares the JDBC `DataSource` explicitly next to the R2DBC `ConnectionFactory`, and `PgVectorStoreAutoConfiguration` is excluded.
+- **G-15 (table layout):** resolved in V3 to V7: columns, HNSW index, cosine distance, 768 dimensions and inline storage. Verifying the Spring AI `VectorStore` signatures is no longer needed, because Option D does not use them.
+- **G-19 (test infrastructure):** resolved. Testcontainers (`pgvector/pgvector:pg17`) is in place, and BlockHound runs for the whole test suite through `blockhound-junit-platform`.
+- **Residual:** the load and saturation figures come from local runs, not from Azure. Azure runs `develop` `8dd0bab` with these changes, but saturation has not been provoked there.
 
 ## Verification
 
-- **TST-RXN positive:** retrieval through the adapter passes BlockHound on the request path.
-- **TST-RXN negative:** if the pinned API is synchronous, a direct `VectorStore` call from a reactor thread fails the test.
-- **TST-RAG retrieval subset:** real pgvector in a Testcontainers PostgreSQL database returns the expected chunks for PROTO-001 and PROTO-002 (NFR-17); citation validation itself stays in C-06.
-- **Load evidence:** the bounded queue and separate JDBC pool are measured against the proposed threshold p95 < 200 ms at 20 concurrent retrievals, to be confirmed in T-14; saturation fails fast and is visible in metrics.
-  - **Measured 2026-11-29/30** with `./gradlew loadTest` (local Testcontainers, scheduler 4 threads with 25 queued per thread, Hikari 5). Details are in [pgvector-load.md](../audits/20261129/pgvector-load.md).
-    - The latency and saturation gates are met.
-    - The status is unchanged.
+- **TST-RXN:** passed (2026-11-27).
+  - `blockhound-junit-platform` installs BlockHound for the whole test suite.
+  - `BlockHoundNegativeControlTest` proves that the JVM is instrumented.
+  - The pgvector adapter tests and the Testcontainers integration tests pass under BlockHound.
+- **TST-RAG retrieval subset:** real pgvector in a Testcontainers PostgreSQL database returns the expected chunks for PROTO-001 and PROTO-002 (`SeededCorpusRn05Test`, NFR-17). `VectorRepositoryTest` covers ordering and top-K. Citation validation itself stays in C-06.
+- **Load evidence:** the proposed threshold was p95 < 200 ms at 20 concurrent retrievals, with saturation failing fast and visible in metrics. Both gates are met locally.
+  - **Measured 2026-11-29/30** with `./gradlew loadTest`: local Testcontainers, a scheduler of 4 threads with 25 queued per thread, and Hikari 5. Details are in [pgvector-load.md](../audits/20261129/pgvector-load.md).
   - p95 at 20 concurrent retrievals, after `V7__inline_embedding_storage.sql` and the query rewrite:
 
     | Corpus | p95 | Plan |
@@ -86,6 +126,32 @@ At the time of this proposal the schema owner was undecided: Flyway under TC-12 
   - A rejected retrieval returns **503 `RETRIEVAL_SATURATED`**, through `RetrievalCapacityExceededException`, and counts as `assistant.answers{outcome="retrieval_saturated"}`. This applies on the vector search and on the document-title lookup of the retrieval path.
   - The scheduler exposes `pgvector.jdbc.scheduler.queued`, `.threads` and `.rejected`, covering both JDBC adapters. In the saturation scenario they read 100, 4 and +200.
   - A live Compose run with real HTTP load confirmed the saturation in Prometheus and Grafana, and the `PgvectorSchedulerBacklog` and `PgvectorRetrievalSaturated` alerts fired. See [pgvector-saturation-grafana.md](../audits/20261130/pgvector-saturation-grafana.md) (PR #264).
+    - That load used `/clinical/corpus/retrieve`, so the `retrieval_saturated` series of `/asistente/consulta` was covered by tests, not over HTTP.
   - `hikaricp_connections_pending` stays at 0, so the pool alone could not show this saturation.
   - The JDBC pool is thread cap + 1, so 5 by default. `JdbcConfiguration` derives it from `clinical.vector-store.scheduler.thread-cap`, so the pool cannot fall below the thread count when only the thread cap is changed. The measured peak was 4 active connections and 0 waiting.
+- **Deployment:** `develop` `8dd0bab`, which includes V7, the 25-per-thread cap, the 503, the scheduler metrics and the derived pool size, is deployed on Azure.
+  - Flyway started cleanly on every service pod.
+  - There were no `FailedScheduling` events.
+  - See [requirements-reconciliation.md](../audits/20261130/requirements-reconciliation.md) and [azure-develop-8dd0bab-stage5-verification.md](../audits/20261130/azure-develop-8dd0bab-stage5-verification.md).
 - The evidence belongs in the `assistant-vector-store-isolation` change of `implementation-roadmap.md` (T-14, T-15).
+
+## Amendment record (2026-12-01)
+
+**What changed.**
+- The proposed decision moved from Option A to the new Option D, which describes the code that runs.
+- Option A is kept in the table as not adopted, with its reason.
+- Context, Consequences, Risks and Verification now describe Option D.
+- The Verification figures are unchanged, because they were always measured on Option D.
+
+**Why.**
+- The 2026-11-27 implementation note already recorded the gap: the active adapter is `PgvectorVectorStoreAdapter` over `VectorRepository` with `JdbcClient`, not Spring AI's `PgVectorStore`.
+- The acceptance acta of 2026-11-30 ([adr-acceptance-acta-20261130.md](../audits/20261130/adr-acceptance-acta-20261130.md), item 9) blocked ADR-04 on that gap: the ADR could not be accepted while it proposed a design that was not built and was not the one measured.
+- On 2026-12-01 the developer asked for the ADR to be amended to the implemented design.
+
+**What it does not change.**
+- The status stays Proposed. Acceptance needs the developer's explicit decision under D-ADR-FORMAL.
+- The acta also lists, as open, the six ADRs ahead of ADR-04 in the §3.3 order. Whether that order blocks acceptance is for the developer to settle under D-ADR-FORMAL. The acta records ADR-10 and ADR-07 as accepted while ADR-01 was still blocked.
+
+**Superseded wording.**
+- The 2026-11-25 Decision read: "Proposed: Option A. ... `PgVectorRetrievalAdapter` calls the store inside `Mono.fromCallable(...)` on a dedicated bounded elastic scheduler ... The JDBC pool is sized to the scheduler thread count ... Ingestion runs ... on its own scheduler".
+- That wording is replaced by the Decision above. The full previous text is in git history.
