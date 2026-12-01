@@ -27,7 +27,7 @@ Red/Green column: `R+G` = failing test recorded before the fix; `G` = green only
 | 2.1 | Gitignore rules organized by type | legacy-green-only-not-counted | — | `8f490a1` (preexisting scaffold) |
 | 2.2 | Secret env files ignored, wrapper jar tracked | legacy-green-only-not-counted | G | `f5a1105` (preexisting scaffold audit) |
 | 2.3 | Lowercase package names without underscores | legacy-green-only-not-counted | G | `4817d27`; tests pass in an ASCII copy (preexisting scaffold) |
-| 2.4 | Commit authorship: every commit on this change carries `Crispelinho <cristhian.carpio18@gmail.com>` | pending | — | `b2f328a`, `f5a1105`, `fb6fc39` carry "Orchestrator" author; rewrite decision pending developer review (impact analysis needed) |
+| 2.4 | Commit authorship: every commit on this change carries `Crispelinho <<author-email>>` | pending | — | `b2f328a`, `f5a1105`, `fb6fc39` carry "Orchestrator" author; rewrite decision pending developer review (impact analysis needed) |
 
 ## Test infrastructure
 

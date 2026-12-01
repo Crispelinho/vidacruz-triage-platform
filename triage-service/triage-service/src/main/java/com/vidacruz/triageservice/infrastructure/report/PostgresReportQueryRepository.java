@@ -41,10 +41,10 @@ public class PostgresReportQueryRepository implements ReportQueryRepository {
 			    SELECT nivel,
 			           GREATEST(EXTRACT(EPOCH FROM (ultimo_cambio_en - fecha_registro)) / 60.0, 0)::double precision AS minutes
 			    FROM paciente
-			    WHERE estado = 'EN_CONSULTA' OR EXISTS (
+			    WHERE (estado = 'EN_CONSULTA' OR EXISTS (
 			        SELECT 1 FROM auditoria_clinica a
 			        WHERE a.paciente_id = paciente.id AND a.tipo_evento = 'ENTRADA_CONSULTA'
-			    )
+			    ))
 			    %s
 			) t
 			GROUP BY nivel

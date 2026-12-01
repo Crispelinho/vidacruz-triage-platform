@@ -1,0 +1,15 @@
+﻿=== Azure pg_stat_activity during rolling update, develop 8dd0bab, authorized ===
+deployment=clinical-assistant-service
+startedUtc=2026-11-30T15:35:03.6792141Z
+finishedUtc=2026-11-30T15:39:29.6259722Z
+samples=7
+measurement_pod=triage-service-b4b45fb77-8vkt8
+old_pods=clinical-assistant-service-57ddbd9745-cbvz7 clinical-assistant-service-57ddbd9745-qr68q
+new_pods=clinical-assistant-service-85cb5b86b7-dx86h clinical-assistant-service-85cb5b86b7-tkqk5
+rollout_status=deployment "clinical-assistant-service" successfully rolled out
+new_bad_events=0
+max_connections=50
+total_sessions min=26 max=32 avg=30.6
+client_backends min=16 max=22 avg=20.6
+csv=C:\Users\HP\AppData\Local\Temp\opencode\azure-rolling-update-8dd0bab-samples.csv
+Only the authorized rollout restart was performed; no image, manifest or Azure resource was changed. Temporary /tmp artifacts were removed from the measurement pod.

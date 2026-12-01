@@ -10,8 +10,6 @@ import com.vidacruz.clinical.domain.models.EvidenceFragment;
 import com.vidacruz.clinical.domain.models.RetrievedChunk;
 import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
 import com.vidacruz.clinical.domain.ports.ClinicalDocumentRepository;
-import com.vidacruz.clinical.domain.ports.EmbeddingProvider;
-import com.vidacruz.clinical.domain.ports.TaskAwareEmbeddingProvider;
 import com.vidacruz.clinical.domain.ports.VectorStore;
 
 import reactor.core.publisher.Mono;
@@ -31,15 +29,12 @@ public class RagRetrievalService {
 
 	public static final int MAX_QUERY_LENGTH = 2000;
 
-	private final EmbeddingProvider embeddingProvider;
-
 	private final VectorStore vectorStore;
 
 	private final ClinicalDocumentRepository documents;
 
-	public RagRetrievalService(EmbeddingProvider embeddingProvider, VectorStore vectorStore,
+	public RagRetrievalService(VectorStore vectorStore,
 			ClinicalDocumentRepository documents) {
-		this.embeddingProvider = Objects.requireNonNull(embeddingProvider, "embeddingProvider");
 		this.vectorStore = Objects.requireNonNull(vectorStore, "vectorStore");
 		this.documents = Objects.requireNonNull(documents, "documents");
 	}
@@ -51,10 +46,7 @@ public class RagRetrievalService {
 	public Mono<List<RetrievedChunk>> retrieve(String query, double threshold) {
 		return Mono.defer(() -> {
 			validate(query, threshold);
-			Mono<float[]> queryEmbedding = embeddingProvider instanceof TaskAwareEmbeddingProvider aware
-					? aware.embedQuery(query) : embeddingProvider.embed(query);
-			return queryEmbedding
-					.flatMap(embedding -> vectorStore.similaritySearchWithScores(embedding, TOP_K))
+			return vectorStore.similaritySearchWithScores(query, TOP_K)
 					.flatMap(scored -> {
 						// RN-05 gate: below-threshold chunks never leave this method.
 						List<ScoredEvidenceFragment> passed = scored.stream()

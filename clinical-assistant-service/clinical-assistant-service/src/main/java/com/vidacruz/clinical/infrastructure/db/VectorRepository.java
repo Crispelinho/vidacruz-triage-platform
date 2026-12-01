@@ -25,6 +25,25 @@ public class VectorRepository {
 	private static final String COLUMNS = "id, document_id, chunk_index, protocol, section, content, "
 			+ "CAST(embedding AS text) AS embedding_text";
 
+	/**
+	 * Nearest neighbours first, projection second. The inner query orders by the same {@code <=>} expression the HNSW
+	 * index serves and computes the distance once per row. The vector-to-text cast and the score are evaluated in the
+	 * outer query, only for the {@code LIMIT} rows. When the planner picks a sequential scan on a small corpus, the
+	 * expensive projection no longer runs for every row (ADR-04 load audit, F-1b). Public so the load test can
+	 * {@code EXPLAIN} the exact statement.
+	 */
+	public static final String NEAREST_SQL = """
+			SELECT id, document_id, chunk_index, protocol, section, content,
+			       CAST(embedding AS text) AS embedding_text,
+			       GREATEST(0, LEAST(1, 1 - distance)) AS score
+			FROM (SELECT id, document_id, chunk_index, protocol, section, content, embedding,
+			             embedding <=> CAST(:query AS vector) AS distance
+			      FROM evidence_fragments
+			      ORDER BY embedding <=> CAST(:query AS vector)
+			      LIMIT :limit) nearest
+			ORDER BY distance
+			""";
+
 	private static final RowMapper<EvidenceFragment> ROW_MAPPER = VectorRepository::mapRow;
 
 	private final JdbcClient jdbc;
@@ -88,9 +107,7 @@ public class VectorRepository {
 			throw new IllegalArgumentException("topK must be positive");
 		}
 		float[] query = requireDimensions(queryEmbedding);
-		return jdbc.sql("SELECT " + COLUMNS
-				+ ", GREATEST(0, LEAST(1, 1 - (embedding <=> CAST(:query AS vector)))) AS score "
-				+ "FROM evidence_fragments ORDER BY embedding <=> CAST(:query AS vector) LIMIT :limit")
+		return jdbc.sql(NEAREST_SQL)
 				.param("query", toVectorLiteral(query))
 				.param("limit", topK)
 				.query(VectorRepository::mapScoredRow)

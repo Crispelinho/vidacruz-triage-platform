@@ -1,0 +1,14 @@
+﻿=== Azure soak/peak for develop 8dd0bab, read-only ===
+first_sample_utc=2026-11-30T14:09:27.1228278Z
+last_sample_utc=2026-11-30T14:40:11.4469447Z
+samples=17
+phases=soak:4 peak:6 recovery:7
+ready_min=4/4
+restarts_max=0
+new_bad_events=0
+max_connections=50
+total_sessions min=31 max=34 avg=33.1
+client_backends min=21 max=24 avg=23.1
+peak_load=requests total=31 failed=0 pending=0 | assertions total=70 failed=0 pending=0
+csv=C:\Users\HP\AppData\Local\Temp\opencode\azure-soak-peak-8dd0bab-samples.csv
+No Kubernetes object was created, changed or deleted. Raw Newman JSON stays in TEMP.

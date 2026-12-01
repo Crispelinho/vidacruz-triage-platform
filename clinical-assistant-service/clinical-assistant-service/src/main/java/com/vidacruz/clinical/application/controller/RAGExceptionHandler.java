@@ -1,5 +1,7 @@
 package com.vidacruz.clinical.application.controller;
 
+import com.vidacruz.clinical.application.filter.CorrelationId;
+
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -15,6 +17,7 @@ import com.vidacruz.clinical.domain.exceptions.InvalidCitationException;
 import com.vidacruz.clinical.domain.exceptions.InvalidLLMResponseException;
 import com.vidacruz.clinical.domain.exceptions.InvalidPromptException;
 import com.vidacruz.clinical.domain.exceptions.LLMUnavailableException;
+import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 import com.vidacruz.clinical.domain.ports.ConsultationMetrics;
 
 /** Maps RAG failures to the API-04 error bodies. Messages never include question or answer text (CA-G-16). */
@@ -28,6 +31,10 @@ public class RAGExceptionHandler {
 	static final String LLM_UNAVAILABLE_MESSAGE = "El asistente no está disponible temporalmente";
 
 	static final String INVALID_LLM_RESPONSE_MESSAGE = "La respuesta del asistente no pudo validarse";
+
+	static final String RETRIEVAL_SATURATED_CODE = "RETRIEVAL_SATURATED";
+
+	static final String RETRIEVAL_SATURATED_MESSAGE = "El asistente está saturado temporalmente; intente de nuevo";
 
 	private final ConsultationMetrics metrics;
 
@@ -48,6 +55,17 @@ public class RAGExceptionHandler {
 				ex.getMessage());
 		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
 				.body(new ErrorResponseDTO("LLM_UNAVAILABLE", LLM_UNAVAILABLE_MESSAGE, correlationId(exchange)));
+	}
+
+	/** ADR-04: the bounded pgvector scheduler is full, so the retrieval failed fast instead of queueing. */
+	@ExceptionHandler(RetrievalCapacityExceededException.class)
+	ResponseEntity<ErrorResponseDTO> retrievalSaturated(RetrievalCapacityExceededException ex,
+			ServerWebExchange exchange) {
+		metrics.retrievalSaturated();
+		log.warn("ADR-04: retrieval scheduler saturated, answering 503 (correlationId={})", correlationId(exchange));
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.body(new ErrorResponseDTO(RETRIEVAL_SATURATED_CODE, RETRIEVAL_SATURATED_MESSAGE,
+						correlationId(exchange)));
 	}
 
 	/**
@@ -76,8 +94,7 @@ public class RAGExceptionHandler {
 	}
 
 	private static String correlationId(ServerWebExchange exchange) {
-		String header = exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER);
-		return header != null && !header.isBlank() ? header : UUID.randomUUID().toString();
+		return CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER));
 	}
 
 }

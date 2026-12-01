@@ -3,7 +3,6 @@ package com.vidacruz.clinicalassistantservice;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
@@ -11,7 +10,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -34,10 +32,6 @@ class ClinicalAssistantServiceApplicationTests {
 
 	@Autowired
 	private PostgreSQLContainer<?> postgresContainer;
-
-	// The PgVector store requires an EmbeddingModel bean; no provider is configured in the scaffold
-	@MockitoBean
-	EmbeddingModel embeddingModel;
 
 	@Test
 	void contextLoads() {

@@ -27,6 +27,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -39,6 +40,7 @@ import com.vidacruz.clinical.domain.ports.LLMRouter;
 import com.vidacruz.clinical.domain.services.CorpusIndex;
 import com.vidacruz.clinical.domain.services.RAGService;
 import com.vidacruz.clinical.infrastructure.adapters.GeminiEmbeddingAdapter;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
 import com.vidacruz.clinical.infrastructure.config.GeminiEmbeddingProperties;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
@@ -109,9 +111,10 @@ class GeminiEmbeddingVerificationTest {
 				POSTGRES.getUsername(), POSTGRES.getPassword());
 		Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
 		scheduler = Schedulers.newBoundedElastic(2, 10, "gemini-embedding-verification");
-		store = new PgvectorVectorStoreAdapter(new VectorRepository(JdbcClient.create(dataSource), DIMENSIONS), scheduler);
 		embeddings = new GeminiEmbeddingAdapter(WebClient.builder(),
 				new GeminiEmbeddingProperties(BASE_URL, MODEL, System.getenv("GEMINI_API_KEY"), DIMENSIONS, true));
+		store = PgvectorVectorStoreAdapter.withPlainStore(new VectorRepository(JdbcClient.create(dataSource), DIMENSIONS),
+				new EmbeddingProviderModel(embeddings, DIMENSIONS), scheduler);
 		corpusIndex = new CorpusIndex();
 		corpusIndex.refresh(store.protocolSections().block());
 		reEmbedSeedCorpus();
@@ -149,8 +152,8 @@ class GeminiEmbeddingVerificationTest {
 				int passedRuns = 0;
 				for (int run = 1; run <= RUNS_PER_PROBE; run++) {
 					long start = System.nanoTime();
-					float[] vector = embedQueryCounted(probe.question());
-					List<ScoredEvidenceFragment> scored = store.similaritySearchWithScores(vector, TOP_K).block();
+					countEmbedding(probe.question());
+					List<ScoredEvidenceFragment> scored = store.similaritySearchWithScores(probe.question(), TOP_K).block();
 					long latencyMs = (System.nanoTime() - start) / 1_000_000L;
 					String topProtocol = scored.isEmpty() ? null : scored.get(0).fragment().protocol();
 					double topScore = scored.isEmpty() ? 0d : scored.get(0).score();
@@ -191,8 +194,9 @@ class GeminiEmbeddingVerificationTest {
 				answerChecksPassed &= check.get("passesCitationGate").asBoolean() && llmCalled.get();
 			}
 			AtomicBoolean negativeLlmCalled = new AtomicBoolean();
-			List<ScoredEvidenceFragment> negativeScored = store
-					.similaritySearchWithScores(embedQueryCounted(NEGATIVE_QUESTION), TOP_K).block();
+			countEmbedding(NEGATIVE_QUESTION);
+			List<ScoredEvidenceFragment> negativeScored = store.similaritySearchWithScores(NEGATIVE_QUESTION, TOP_K)
+					.block();
 			double negativeTopScore = negativeScored.isEmpty() ? 0d : negativeScored.get(0).score();
 			countEmbedding(NEGATIVE_QUESTION);
 			RAGResponse negative = service(negativeLlmCalled)
@@ -258,11 +262,20 @@ class GeminiEmbeddingVerificationTest {
 	private static RAGService service(AtomicBoolean llmCalled) {
 		LLMRouter router = (question, evidence) -> {
 			llmCalled.set(true);
-			String answer = "{\"respuesta\":\"respuesta valida [1]\",\"fuentes\":[{\"protocolo\":\""
-					+ evidence.get(0).protocol() + "\",\"seccion\":\"" + evidence.get(0).section() + "\"}]}";
-			return reactor.core.publisher.Mono.just(new LLMCompletion("stub", "stub", answer));
+			var answerNode = MAPPER.createObjectNode();
+			answerNode.put("respuesta", "respuesta valida " + evidence.get(0).content() + " [1]");
+			var sources = answerNode.putArray("fuentes");
+			sources.addObject().put("protocolo", evidence.get(0).protocol())
+					.put("seccion", evidence.get(0).section());
+			try {
+				return reactor.core.publisher.Mono
+						.just(new LLMCompletion("stub", "stub", MAPPER.writeValueAsString(answerNode)));
+			}
+			catch (JsonProcessingException exception) {
+				throw new IllegalStateException("Cannot serialise the stub answer", exception);
+			}
 		};
-		return new RAGService(embeddings, store, router, new JacksonGroundedAnswerDecoder(), corpusIndex, CALIBRATION_TARGET);
+		return new RAGService(store, router, new JacksonGroundedAnswerDecoder(), corpusIndex, CALIBRATION_TARGET);
 	}
 
 	private static void writeEvidence(ObjectNode evidence) {

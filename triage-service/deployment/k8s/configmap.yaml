@@ -7,6 +7,7 @@ metadata:
 data:
   SERVER_PORT: "8081"
   TRACING_SAMPLING_PROBABILITY: "1.0"
+  MANAGEMENT_OTLP_TRACING_ENDPOINT: http://jaeger:4318/v1/traces
   # Azure Database for PostgreSQL requires TLS. The password comes from triage-service-secrets.
   R2DBC_URL: r2dbc:postgresql://__DB_HOST__:5432/triage?sslMode=require
   # Flyway runs over JDBC; the password is injected from triage-service-secrets in the Deployment.

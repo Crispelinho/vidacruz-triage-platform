@@ -1,11 +1,16 @@
 package com.vidacruz.triageservice.application.controller;
 
+import com.vidacruz.triageservice.application.filter.CorrelationId;
+
 import java.util.List;
 import java.util.UUID;
+
+import com.fasterxml.jackson.databind.JsonMappingException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.server.ServerWebInputException;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ServerWebExchange;
@@ -13,6 +18,7 @@ import org.springframework.web.server.ServerWebExchange;
 import com.vidacruz.triageservice.application.dto.ApiError;
 import com.vidacruz.triageservice.domain.exception.AlertConflictException;
 import com.vidacruz.triageservice.domain.exception.AlertNotFoundException;
+import com.vidacruz.triageservice.domain.exception.FieldError;
 import com.vidacruz.triageservice.domain.exception.IdempotencyKeyReusedException;
 import com.vidacruz.triageservice.domain.exception.InvalidAlertRequestException;
 import com.vidacruz.triageservice.domain.exception.InvalidPatientDataException;
@@ -42,6 +48,41 @@ public class ApiExceptionHandler {
 		return Mono.just(new ApiError(exception.code(), exception.getMessage(), exception.field()));
 	}
 
+	/** Malformed JSON or unreadable parameters: the framework message can expose parser internals, so it is not echoed. */
+	@ExceptionHandler(ServerWebInputException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public Mono<ApiError> handleMalformedInput(ServerWebInputException exception, ServerWebExchange exchange) {
+		return withCorrelation(exchange, new ApiError("VALIDATION_ERROR",
+				"Malformed request: the body or a parameter could not be read",
+				malformedFields(exception), correlationId(exchange)));
+	}
+
+	/**
+	 * Names the field Jackson failed on, when it can tell. A syntax error (truncated JSON) has no path and yields an
+	 * empty list, so no field is invented. Only JSON property names and indexes are returned, never the parser message.
+	 */
+	private static List<FieldError> malformedFields(Throwable failure) {
+		for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+			if (cause instanceof JsonMappingException mapping && !mapping.getPath().isEmpty()) {
+				StringBuilder campo = new StringBuilder();
+				for (JsonMappingException.Reference ref : mapping.getPath()) {
+					if (ref.getFieldName() != null) {
+						if (campo.length() > 0) {
+							campo.append('.');
+						}
+						campo.append(ref.getFieldName());
+					} else if (ref.getIndex() >= 0) {
+						campo.append('[').append(ref.getIndex()).append(']');
+					}
+				}
+				if (campo.length() > 0) {
+					return List.of(new FieldError(campo.toString(), "tipo o formato no válido"));
+				}
+			}
+		}
+		return List.of();
+	}
+
 	@ExceptionHandler(InvalidStateTransitionException.class)
 	@ResponseStatus(HttpStatus.CONFLICT)
 	public Mono<ApiError> handleInvalidTransition(InvalidStateTransitionException exception,
@@ -67,8 +108,7 @@ public class ApiExceptionHandler {
 	}
 
 	private static String correlationId(ServerWebExchange exchange) {
-		String supplied = exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER);
-		return supplied == null || supplied.isBlank() ? UUID.randomUUID().toString() : supplied;
+		return CorrelationId.fromHeader(exchange.getRequest().getHeaders().getFirst(CORRELATION_HEADER));
 	}
 
 	private static Mono<ApiError> withCorrelation(ServerWebExchange exchange, ApiError body) {

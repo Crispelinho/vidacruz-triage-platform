@@ -1,6 +1,8 @@
 # ADR-09: Degraded Mode and Circuit Breaker (Propuesta)
 
-**Status:** Proposal (ready for review)  
+> **Superseded by [ADR-09](ADR-09-circuit-breaker-degraded-mode.md).** Earlier draft with a single breaker and automatic fallback to Model B. The canonical record is Option A with per-node breakers, amended 2026-11-26. Kept for traceability only.
+
+**Status:** Superseded (earlier draft; was "Proposal (ready for review)")  
 **Date:** 2026-11-25  
 **Deciders:** Developer  
 **Context:** Change 3 (C-06 Clinical Assistant RAG)

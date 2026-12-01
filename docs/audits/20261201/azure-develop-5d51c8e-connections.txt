@@ -1,0 +1,9 @@
+﻿=== Azure PostgreSQL connection counts 2026-12-01T05:13:22.8154328-05:00 ===
+pod=triage-service-658bd85bdf-9f42t namespace=vidacruz; existing pod reused, no Kubernetes object created or deleted.
+Metadata only: counts and setting values. The measurement session is included in client_backends; background workers report state NULL.
+max_connections=50
+superuser_reserved_connections=10
+total_sessions=32
+client_backends=22
+active=1
+idle=23

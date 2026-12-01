@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.vidacruz.clinical.application.dto.RAGRequestDTO;
 import com.vidacruz.clinical.domain.exceptions.LLMUnavailableException;
+import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 import com.vidacruz.clinical.domain.models.EvidenceFragment;
 import com.vidacruz.clinical.domain.models.PromptRequest;
 import com.vidacruz.clinical.domain.models.RAGResponse;
@@ -145,6 +147,25 @@ class RAGControllerTest {
 				.jsonPath("$.correlationId").isNotEmpty();
 
 		assertThat(answers("unavailable")).isEqualTo(1.0d);
+	}
+
+	@Test
+	void saturatedRetrievalIsA503WithItsOwnCodeCorrelationIdAndCounter() {
+		when(ragService.answer(any(PromptRequest.class))).thenReturn(Mono.error(new RetrievalCapacityExceededException(
+				"pgvector retrieval scheduler is saturated", new RejectedExecutionException("queue full"))));
+
+		client.post().uri("/asistente/consulta").contentType(MediaType.APPLICATION_JSON)
+				.header("X-Correlation-Id", "corr-503")
+				.bodyValue(new RAGRequestDTO("pregunta"))
+				.exchange()
+				.expectStatus().isEqualTo(503)
+				.expectBody()
+				.jsonPath("$.code").isEqualTo("RETRIEVAL_SATURATED")
+				.jsonPath("$.message").isEqualTo("El asistente está saturado temporalmente; intente de nuevo")
+				.jsonPath("$.correlationId").isEqualTo("corr-503");
+
+		assertThat(answers("retrieval_saturated")).isEqualTo(1.0d);
+		assertThat(answers("unavailable")).isZero();
 	}
 
 	private double answers(String outcome) {

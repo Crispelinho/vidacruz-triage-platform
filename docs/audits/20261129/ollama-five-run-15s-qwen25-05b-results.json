@@ -1,0 +1,53 @@
+{
+  "generatedAt" : "2026-11-29T19:40:07.024584100Z",
+  "provider" : "ollama",
+  "endpoint" : "http://127.0.0.1:11434/api/chat",
+  "configuredModel" : "qwen2.5:0.5b",
+  "routerTimeout" : "15s (production default)",
+  "runs" : 5,
+  "nodeClass" : "SpringAIChatAdapter",
+  "nodeModel" : "qwen2.5:0.5b",
+  "warmup" : "one unmeasured call before the five runs",
+  "runResults" : [ {
+    "run" : 1,
+    "status" : "ok",
+    "provider" : "ollama",
+    "model" : "qwen2.5:0.5b",
+    "answerChars" : 237,
+    "latencyMs" : 3897,
+    "checksPassed" : true
+  }, {
+    "run" : 2,
+    "status" : "ok",
+    "provider" : "ollama",
+    "model" : "qwen2.5:0.5b",
+    "answerChars" : 179,
+    "latencyMs" : 4591,
+    "checksPassed" : true
+  }, {
+    "run" : 3,
+    "status" : "ok",
+    "provider" : "ollama",
+    "model" : "qwen2.5:0.5b",
+    "answerChars" : 108,
+    "latencyMs" : 2663,
+    "checksPassed" : true
+  }, {
+    "run" : 4,
+    "status" : "ok",
+    "provider" : "ollama",
+    "model" : "qwen2.5:0.5b",
+    "answerChars" : 109,
+    "latencyMs" : 4071,
+    "checksPassed" : true
+  }, {
+    "run" : 5,
+    "status" : "ok",
+    "provider" : "ollama",
+    "model" : "qwen2.5:0.5b",
+    "answerChars" : 109,
+    "latencyMs" : 1850,
+    "checksPassed" : true
+  } ],
+  "passed" : 5
+}

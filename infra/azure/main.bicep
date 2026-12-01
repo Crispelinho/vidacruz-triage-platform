@@ -155,6 +155,9 @@ resource cluster 'Microsoft.ContainerService/managedClusters@2026-03-01' = {
     networkProfile: {
       networkPlugin: 'azure'
       networkPluginMode: 'overlay'
+      // Cilium dataplane and policy engine, so the NetworkPolicy objects in infra/k8s/network-policies.yaml are enforced.
+      networkDataplane: 'cilium'
+      networkPolicy: 'cilium'
       loadBalancerSku: 'standard'
       loadBalancerProfile: {
         outboundIPs: {

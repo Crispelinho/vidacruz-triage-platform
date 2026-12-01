@@ -19,12 +19,14 @@ public class MicrometerConsultationMetrics implements ConsultationMetrics {
 	static final String NO_EVIDENCE = "no_evidence";
 	static final String INVALID_CITATION = "invalid_citation";
 	static final String UNAVAILABLE = "unavailable";
+	static final String RETRIEVAL_SATURATED = "retrieval_saturated";
 
 	private final Map<String, Counter> counters;
 
 	public MicrometerConsultationMetrics(MeterRegistry registry) {
 		counters = Map.of(ANSWERED, counter(registry, ANSWERED), NO_EVIDENCE, counter(registry, NO_EVIDENCE),
-				INVALID_CITATION, counter(registry, INVALID_CITATION), UNAVAILABLE, counter(registry, UNAVAILABLE));
+				INVALID_CITATION, counter(registry, INVALID_CITATION), UNAVAILABLE, counter(registry, UNAVAILABLE),
+				RETRIEVAL_SATURATED, counter(registry, RETRIEVAL_SATURATED));
 	}
 
 	@Override
@@ -45,6 +47,11 @@ public class MicrometerConsultationMetrics implements ConsultationMetrics {
 	@Override
 	public void unavailable() {
 		counters.get(UNAVAILABLE).increment();
+	}
+
+	@Override
+	public void retrievalSaturated() {
+		counters.get(RETRIEVAL_SATURATED).increment();
 	}
 
 	private static Counter counter(MeterRegistry registry, String outcome) {

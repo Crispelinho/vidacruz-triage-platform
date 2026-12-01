@@ -10,13 +10,18 @@ resources:
   - kafka.yaml
   - kafka-topic.yaml
   - redis.yaml
+  - jaeger.yaml
+  # M-6: default-deny plus one allow rule per flow. Not enforced until the cluster has a policy engine (see file).
+  - network-policies.yaml
   - ../../triage-service/deployment/k8s
   - ../../clinical-assistant-service/deployment/k8s
 patches:
   - path: kafka-topic-wait-patch.yaml
     target:
       kind: Deployment
-      labelSelector: app.kubernetes.io/part-of=vidacruz
+      # Only the two microservices consume triaje.eventos. Jaeger also carries part-of=vidacruz, and its pod
+      # violated the namespace's restricted PodSecurity profile through this init container.
+      name: ^(triage-service|clinical-assistant-service)$
 images:
   - name: vidacruz/triage-service
     newName: __REGISTRY__/triage-service

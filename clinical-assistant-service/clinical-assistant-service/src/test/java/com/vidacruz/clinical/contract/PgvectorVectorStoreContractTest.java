@@ -12,6 +12,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import com.vidacruz.clinical.domain.ports.VectorStore;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
 import com.vidacruz.clinical.infrastructure.db.VectorRepository;
 
@@ -39,7 +40,8 @@ class PgvectorVectorStoreContractTest extends VectorStoreContract {
 		Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
 		jdbc = JdbcClient.create(dataSource);
 		scheduler = Schedulers.newBoundedElastic(2, 10, "pgvector-contract-test");
-		store = new PgvectorVectorStoreAdapter(new VectorRepository(jdbc, DIMENSIONS), scheduler);
+		store = PgvectorVectorStoreAdapter.withPlainStore(new VectorRepository(jdbc, DIMENSIONS),
+				new EmbeddingProviderModel(new AxisTextEmbeddings(DIMENSIONS), DIMENSIONS), scheduler);
 	}
 
 	@AfterAll
