@@ -9,27 +9,23 @@ import com.vidacruz.clinical.domain.models.LLMCompletion;
 import com.vidacruz.clinical.domain.models.PromptRequest;
 import com.vidacruz.clinical.domain.models.RAGResponse;
 import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
-import com.vidacruz.clinical.domain.ports.EmbeddingProvider;
 import com.vidacruz.clinical.domain.ports.GroundedAnswerDecoder;
 import com.vidacruz.clinical.domain.ports.LLMProvider;
 import com.vidacruz.clinical.domain.ports.LLMRouter;
-import com.vidacruz.clinical.domain.ports.TaskAwareEmbeddingProvider;
 import com.vidacruz.clinical.domain.ports.VectorStore;
 
 import reactor.core.publisher.Mono;
 
 /**
- * RAG use case: embed the question, retrieve evidence, generate a grounded answer.
+ * RAG use case: retrieve evidence for the question (the store embeds it), generate a grounded answer.
  *
- * <p>Pipeline: validate -> embed -> retrieve top-K -> relevance gate -> generate -> parse G-04 JSON -> validate citations
+ * <p>Pipeline: validate -> retrieve top-K -> relevance gate -> generate -> parse G-04 JSON -> validate citations
  * against the corpus index and the retrieved set -> grounding post-check on the answer text (M-1). The LLM is called only when at least one fragment passes the gate.
  */
 public class RAGService {
 
 	/** Base threshold decided under D-RN05-01; production overrides it with the calibrated vector-store value. */
 	public static final double DEFAULT_RELEVANCE_THRESHOLD = 0.65d;
-
-	private final EmbeddingProvider embeddingProvider;
 
 	private final VectorStore vectorStore;
 
@@ -43,27 +39,26 @@ public class RAGService {
 
 	private final GroundingCheck groundingCheck;
 
-	public RAGService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMRouter llmRouter,
+	public RAGService(VectorStore vectorStore, LLMRouter llmRouter,
 			GroundedAnswerDecoder answerDecoder) {
-		this(embeddingProvider, vectorStore, llmRouter, answerDecoder, new CorpusIndex(), DEFAULT_RELEVANCE_THRESHOLD);
+		this(vectorStore, llmRouter, answerDecoder, new CorpusIndex(), DEFAULT_RELEVANCE_THRESHOLD);
 	}
 
-	public RAGService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMRouter llmRouter,
+	public RAGService(VectorStore vectorStore, LLMRouter llmRouter,
 			GroundedAnswerDecoder answerDecoder, double relevanceThreshold) {
-		this(embeddingProvider, vectorStore, llmRouter, answerDecoder, new CorpusIndex(), relevanceThreshold);
+		this(vectorStore, llmRouter, answerDecoder, new CorpusIndex(), relevanceThreshold);
 	}
 
-	public RAGService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMRouter llmRouter,
+	public RAGService(VectorStore vectorStore, LLMRouter llmRouter,
 			GroundedAnswerDecoder answerDecoder, CorpusIndex corpusIndex, double relevanceThreshold) {
-		this(embeddingProvider, vectorStore, llmRouter, answerDecoder, corpusIndex, relevanceThreshold,
+		this(vectorStore, llmRouter, answerDecoder, corpusIndex, relevanceThreshold,
 				new GroundingCheck(GroundingCheck.Policy.defaults()));
 	}
 
-	public RAGService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMRouter llmRouter,
+	public RAGService(VectorStore vectorStore, LLMRouter llmRouter,
 			GroundedAnswerDecoder answerDecoder, CorpusIndex corpusIndex, double relevanceThreshold,
 			GroundingCheck groundingCheck) {
 		this.groundingCheck = Objects.requireNonNull(groundingCheck, "groundingCheck");
-		this.embeddingProvider = Objects.requireNonNull(embeddingProvider, "embeddingProvider");
 		this.vectorStore = Objects.requireNonNull(vectorStore, "vectorStore");
 		this.llmRouter = Objects.requireNonNull(llmRouter, "llmRouter");
 		this.answerDecoder = Objects.requireNonNull(answerDecoder, "answerDecoder");
@@ -75,20 +70,20 @@ public class RAGService {
 	}
 
 	/** Compatibility constructor for a single provider; production wiring uses the resilient router. */
-	public RAGService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMProvider llmProvider,
+	public RAGService(VectorStore vectorStore, LLMProvider llmProvider,
 			GroundedAnswerDecoder answerDecoder) {
-		this(embeddingProvider, vectorStore, llmProvider, answerDecoder, new CorpusIndex(),
+		this(vectorStore, llmProvider, answerDecoder, new CorpusIndex(),
 				DEFAULT_RELEVANCE_THRESHOLD);
 	}
 
-	public RAGService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMProvider llmProvider,
+	public RAGService(VectorStore vectorStore, LLMProvider llmProvider,
 			GroundedAnswerDecoder answerDecoder, CorpusIndex corpusIndex) {
-		this(embeddingProvider, vectorStore, llmProvider, answerDecoder, corpusIndex, DEFAULT_RELEVANCE_THRESHOLD);
+		this(vectorStore, llmProvider, answerDecoder, corpusIndex, DEFAULT_RELEVANCE_THRESHOLD);
 	}
 
-	public RAGService(EmbeddingProvider embeddingProvider, VectorStore vectorStore, LLMProvider llmProvider,
+	public RAGService(VectorStore vectorStore, LLMProvider llmProvider,
 			GroundedAnswerDecoder answerDecoder, CorpusIndex corpusIndex, double relevanceThreshold) {
-		this(embeddingProvider, vectorStore, singleProviderRouter(llmProvider), answerDecoder, corpusIndex,
+		this(vectorStore, singleProviderRouter(llmProvider), answerDecoder, corpusIndex,
 				relevanceThreshold);
 	}
 
@@ -100,10 +95,8 @@ public class RAGService {
 
 	public Mono<RAGResponse> answer(PromptRequest request) {
 		double threshold = request.relevanceThreshold() != null ? request.relevanceThreshold() : relevanceThreshold;
-		Mono<float[]> queryEmbedding = embeddingProvider instanceof TaskAwareEmbeddingProvider aware
-				? aware.embedQuery(request.question()) : embeddingProvider.embed(request.question());
-		return queryEmbedding
-				.flatMap(embedding -> vectorStore.similaritySearchWithScores(embedding, request.topK()))
+		// The store embeds the query text itself (query-side embedding), on its bounded retrieval scheduler.
+		return vectorStore.similaritySearchWithScores(request.question(), request.topK())
 				.flatMap(scored -> {
 					// RN-05.3-A: no results retrieved.
 					if (scored.isEmpty()) {

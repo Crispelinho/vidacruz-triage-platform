@@ -17,10 +17,8 @@ spring:
     # Flyway owns the schema (ADR-04). Runs over the explicit JDBC DataSource (see JdbcConfiguration).
     enabled: true
     locations: classpath:db/migration
-  # ADR-04: this service owns its pgvector adapter (RAGConfiguration). The Spring AI starter would add a second
-  # VectorStore bean and fail startup because it requires an EmbeddingModel that this repo deliberately does not use.
-  autoconfigure:
-    exclude: org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration
+  # ADR-04 / B1: retrieval runs on Spring AI's VectorStore and EmbeddingModel abstractions, implemented in
+  # RAGConfiguration (SpringAiPgvectorStore over VectorRepository). Spring AI's pgvector starter is not used.
   ai:
     chat:
       client:
@@ -28,8 +26,9 @@ spring:
         # would require a single ChatModel and fails with heterogeneous providers.
         enabled: false
     model:
-      # ADR-05: no Spring AI EmbeddingModel. Retrieval embeddings stay on the EmbeddingProvider port (lexical by
-      # default) so the V4/V6 seed vectors remain valid.
+      # ADR-05: no auto-configured Spring AI EmbeddingModel. The retrieval EmbeddingModel is our own bean
+      # (retrievalEmbeddingModel) over the EmbeddingProvider port (lexical by default), so the V4/V6 seed vectors
+      # remain valid.
       embedding: none
     ollama:
       # Single source of truth stays in ollama.* (OLLAMA_BASE_URL); Spring AI reads it from here.
@@ -37,15 +36,6 @@ spring:
       chat:
         options:
           model: ${ollama.model}
-    vectorstore:
-      pgvector:
-        # Mirrors V3__pgvector_evidence_schema.sql. Spring AI must not create or alter the table.
-        initialize-schema: false
-        schema-name: public
-        table-name: evidence_fragments
-        dimensions: ${clinical.vector-store.dimensions}
-        distance-type: COSINE_DISTANCE
-        index-type: HNSW
 
 adapters:
   kafka:
@@ -68,6 +58,9 @@ clinical:
     embedding-provider: ${EMBEDDING_PROVIDER:lexical}
     # Calibrated on the seeded corpus: PROTO-001 ~= 0.29, PROTO-002 ~= 0.31, unmatched query <= 0.14 (ADR-05).
     relevance-threshold: 0.20
+    # Longest one embedding call may hold a pgvector-jdbc thread (4 of them). A hung provider fails the retrieval
+    # instead of pinning the scheduler; lexical embeddings take microseconds, Gemini one HTTP round trip.
+    embedding-timeout: 10s
     scheduler:
       # Bounded pool isolating blocking pgvector JDBC calls from the event loop (ADR-04, NFR-01).
       thread-cap: 4

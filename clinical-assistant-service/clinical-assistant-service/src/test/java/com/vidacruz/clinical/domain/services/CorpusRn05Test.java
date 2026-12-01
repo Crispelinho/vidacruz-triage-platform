@@ -35,10 +35,10 @@ class CorpusRn05Test {
 	@BeforeEach
 	void setUp() {
 		FixtureEmbeddingAdapter embeddings = new FixtureEmbeddingAdapter(DIMENSIONS);
-		store = new FixtureVectorStoreAdapter();
+		store = new FixtureVectorStoreAdapter(embeddings);
 		documents = new InMemoryClinicalDocumentAdapter();
-		ingestion = new CorpusIngestionService(new TextChunker(4, 0.5), embeddings, store, documents);
-		retrieval = new RagRetrievalService(embeddings, store, documents);
+		ingestion = new CorpusIngestionService(new TextChunker(4, 0.5), store, documents);
+		retrieval = new RagRetrievalService(store, documents);
 	}
 
 	private static String words(int count) {

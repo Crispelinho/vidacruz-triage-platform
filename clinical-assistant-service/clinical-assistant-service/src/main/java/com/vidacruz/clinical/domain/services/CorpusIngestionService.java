@@ -9,19 +9,17 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 
 import com.vidacruz.clinical.domain.exceptions.InvalidCorpusRequestException;
-import com.vidacruz.clinical.domain.models.EvidenceFragment;
+import com.vidacruz.clinical.domain.models.EvidenceChunk;
 import com.vidacruz.clinical.domain.models.IngestedDocument;
 import com.vidacruz.clinical.domain.models.ProtocolSection;
 import com.vidacruz.clinical.domain.ports.ClinicalDocumentRepository;
-import com.vidacruz.clinical.domain.ports.EmbeddingProvider;
-import com.vidacruz.clinical.domain.ports.TaskAwareEmbeddingProvider;
 import com.vidacruz.clinical.domain.ports.VectorStore;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * RF-04A: split a protocol document into overlapping chunks, embed each one and persist them.
+ * RF-04A: split a protocol document into overlapping chunks, hand each one to the vector store, which embeds and persists it.
  *
  * <p>Idempotent: the document id is derived from title and content, and so is every chunk id. Re-ingesting the same
  * input returns the existing document without calling the embedding model; a run interrupted midway is healed by the
@@ -39,23 +37,20 @@ public class CorpusIngestionService {
 
 	private final TextChunker chunker;
 
-	private final EmbeddingProvider embeddingProvider;
-
 	private final VectorStore vectorStore;
 
 	private final ClinicalDocumentRepository documents;
 
 	private final CorpusIndex corpusIndex;
 
-	public CorpusIngestionService(TextChunker chunker, EmbeddingProvider embeddingProvider, VectorStore vectorStore,
+	public CorpusIngestionService(TextChunker chunker, VectorStore vectorStore,
 			ClinicalDocumentRepository documents) {
-		this(chunker, embeddingProvider, vectorStore, documents, new CorpusIndex());
+		this(chunker, vectorStore, documents, new CorpusIndex());
 	}
 
-	public CorpusIngestionService(TextChunker chunker, EmbeddingProvider embeddingProvider, VectorStore vectorStore,
+	public CorpusIngestionService(TextChunker chunker, VectorStore vectorStore,
 			ClinicalDocumentRepository documents, CorpusIndex corpusIndex) {
 		this.chunker = Objects.requireNonNull(chunker, "chunker");
-		this.embeddingProvider = Objects.requireNonNull(embeddingProvider, "embeddingProvider");
 		this.vectorStore = Objects.requireNonNull(vectorStore, "vectorStore");
 		this.documents = Objects.requireNonNull(documents, "documents");
 		this.corpusIndex = Objects.requireNonNull(corpusIndex, "corpusIndex");
@@ -82,12 +77,11 @@ public class CorpusIngestionService {
 		String section = "Documento";
 		ProtocolSection pair = ProtocolSection.of(protocol, section);
 		return Flux.fromIterable(IntStream.range(0, chunks.size()).boxed().toList())
-				// concatMap keeps embedding calls sequential: bounded load on the embedding provider.
-				.concatMap(index -> (embeddingProvider instanceof TaskAwareEmbeddingProvider aware
-						? aware.embedDocument(chunks.get(index)) : embeddingProvider.embed(chunks.get(index)))
-						.flatMap(embedding -> vectorStore.save(new EvidenceFragment(chunkId(documentId, index),
-								documentId, index, protocol, section, chunks.get(index), embedding))))
-				.doOnNext(fragment -> corpusIndex.add(ProtocolSection.from(fragment)))
+				// concatMap keeps writes sequential: one chunk (embedding plus insert) at a time, bounded load on the
+				// embedding provider and on the retrieval scheduler. The store embeds each chunk as a document.
+				.concatMap(index -> vectorStore.add(new EvidenceChunk(chunkId(documentId, index), documentId, index,
+						protocol, section, chunks.get(index)))
+						.then(Mono.fromRunnable(() -> corpusIndex.add(pair))))
 				.then(Mono.defer(() -> documents.saveIfAbsent(new IngestedDocument(documentId, title, chunks.size()),
 						content)))
 				.doOnSuccess(document -> corpusIndex.add(pair));

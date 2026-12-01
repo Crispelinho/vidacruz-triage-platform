@@ -13,11 +13,11 @@ import reactor.core.publisher.Mono;
  */
 public interface ScoredVectorStore extends VectorStore {
 
-	Mono<List<ScoredEvidenceFragment>> similaritySearchWithScores(float[] queryEmbedding, int topK);
+	Mono<List<ScoredEvidenceFragment>> similaritySearchWithScores(String query, int topK);
 
 	@Override
-	default Mono<List<EvidenceFragment>> similaritySearch(float[] queryEmbedding, int topK) {
-		return similaritySearchWithScores(queryEmbedding, topK)
+	default Mono<List<EvidenceFragment>> similaritySearch(String query, int topK) {
+		return similaritySearchWithScores(query, topK)
 				.map(results -> results.stream().map(ScoredEvidenceFragment::fragment).toList());
 	}
 
