@@ -1,6 +1,6 @@
 # VidaCruz — Master Requirements Specification (D1)
 
-Status: **Draft for review.** No code, no commits.
+Status: **Draft for review.** Describes the requirements baseline; implementation status is tracked in the traceability matrix.
 Sources: `enunciado-prueba-dev-webflux.pdf` (brief, dated 2026-10-29) and `prompt-init.txt`.
 Baseline decisions (from `deliverables-plan.md`): Spring Boot 3.x (D-1), Spring AI 1.x (D-2), Spring Cloud 2025.0.x (D-5). Java 21 target (DEC-13).
 

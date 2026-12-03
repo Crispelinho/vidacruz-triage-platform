@@ -36,7 +36,7 @@ A reactive publisher faces three decisions:
 
 | Alternative | Pros | Cons |
 |---|---|---|
-| **A. Short lease claim + backoff only (accepted outage posture, 2026-11-25)** | Claim rows in a short transaction that stamps `claimado_por` and `claim_expira_en`; no DB lock or transaction is open during the Kafka ACK. `FOR UPDATE SKIP LOCKED` is used only inside the short claim transaction. Backoff bounds retry latency per row. | An expired lease can let another replica resend a row; duplicates are handled by ADR-02. Lease duration is configuration. |
+| **A. Short lease claim + backoff only (accepted outage posture, 2026-11-25)** | Claim rows in a short transaction that stamps `claimado_por` and `claim_expira_en`; no DB lock or transaction is open during the Kafka ACK. The claim is a conditional `UPDATE` that stamps the lease only if the row is unpublished and the lease is free or expired, so exactly one replica wins each row. Backoff bounds retry latency per row (target; see Failure handling). | An expired lease can let another replica resend a row; duplicates are handled by ADR-02. Lease duration is configuration. |
 | **B. Short lease claim + circuit breaker (Resilience4j)** | Same claim protocol, plus a breaker around the send; bounds broker load during a prolonged outage. | Adds a state machine (closed, open, half-open) and explicit failure classification so a bad row does not open the breaker. **Rejected for this scope (2026-11-25):** no evidence yet that the extra state is needed; may be revisited in a new ADR. |
 | **C. `FOR UPDATE SKIP LOCKED` held until ACK** | No lease columns; one transaction covers claim, send and mark. | Holds row locks during network I/O, serializes replicas on hot rows and increases contention during a broker outage. **Rejected.** |
 | **D. Polling without claiming (no mutual exclusion)** | Simplest: publisher just polls and sends. | Multiple replicas send the same row; Kafka receives duplicates; consumers must handle them (DER-03). Higher broker load. Only viable if the broker can absorb the extra load. |
@@ -46,30 +46,21 @@ A reactive publisher faces three decisions:
 
 ## Decision
 
-**Proposed: Option A.** Claim with a short lease transaction, send outside any database transaction, then mark published in a separate guarded transaction. Exponential backoff applies to transient failures. Two sub-decisions are accepted: backoff only with no circuit breaker, and G-T25 (maintained spring-kafka producer composed with Project Reactor, no `reactor-kafka`). Both are recorded below.
+**Proposed: Option A.** Claim with a short lease transaction, send outside any database transaction, then mark published in a separate guarded transaction. Exponential backoff for transient failures is the target; it is not implemented today (see Failure handling). Two sub-decisions are accepted: backoff only with no circuit breaker, and G-T25 (maintained spring-kafka producer composed with Project Reactor, no `reactor-kafka`). Both are recorded below.
 
 **Row claiming (short transaction):**
-- Each publisher cycle claims a bounded batch by atomically stamping a lease. The claim transaction commits before any Kafka call:
+- Each publisher cycle reads a bounded batch of unpublished rows whose lease is free or expired with a plain `SELECT` (no row lock), then claims each row with a conditional `UPDATE` (`claimLeaseIfAvailable` in the implementation). The claim commits before any Kafka call. Shape of the claim:
   ```sql
   UPDATE outbox_evento
      SET claimado_por = :publisherId,
          claimado_en = CURRENT_TIMESTAMP,
          claim_expira_en = CURRENT_TIMESTAMP + (:leaseSeconds * INTERVAL '1 second'),
          actualizado_en = CURRENT_TIMESTAMP
-   WHERE id IN (
-       SELECT id
-         FROM outbox_evento
-        WHERE publicado_en IS NULL
-          AND requiere_revision = FALSE
-          AND (claim_expira_en IS NULL OR claim_expira_en <= CURRENT_TIMESTAMP)
-        ORDER BY id
-        LIMIT :batchSize
-        FOR UPDATE SKIP LOCKED
-   )
-  RETURNING id, event_id, event_type, schema_version, paciente_id,
-            paciente_sequence, occurred_at, correlation_id, payload;
+   WHERE id = :id
+     AND publicado_en IS NULL
+     AND (claim_expira_en IS NULL OR claim_expira_en <= CURRENT_TIMESTAMP);
   ```
-- `FOR UPDATE SKIP LOCKED` is used only inside this short claim transaction to make the lease stamp atomic across replicas; the row lock is released on commit.
+- The conditional `UPDATE` is the mutual-exclusion point: it stamps the lease only if the row is unpublished and the lease is free or expired. It returns the number of rows affected; 0 means another replica won the row and this publisher skips it. No `FOR UPDATE SKIP LOCKED` is used; the single-statement update is atomic across replicas.
 - A row becomes eligible for reclaim when its lease expires (`claim_expira_en <= CURRENT_TIMESTAMP`). A crash or an expired lease can cause a duplicate send; ADR-02 deduplicates by `eventId`.
 
 **Publication (no database transaction during ACK):**
@@ -100,22 +91,23 @@ A reactive publisher faces three decisions:
   ```
 
 **Failure handling:**
-- **Transient failure (network timeout, broker slow):** Increment `intentos`, set `ultimo_fallo_en` and `ultimo_error`, release the claim and continue with the next row in the batch.
+- **Transient failure (network timeout, broker slow):** Increment `intentos`, set `ultimo_fallo_en` and `ultimo_error` and continue with the next row in the batch. Current behavior: the lease is kept until it expires and the row is retried on a later cycle; the claim is not released early. Exponential backoff between attempts is a target, not implemented.
 - **Persistent failure (bad row):** After the configured threshold and window (e.g., 10 retries within 24 hours), set `requiere_revision = TRUE`, release the claim, log and alert. Rows with this flag are skipped in future cycles until an operator clears them.
-- **Broker outage:** Rows stay unpublished with released or expired leases and are reclaimed on later cycles with exponential backoff. No row is lost; no circuit breaker is used (accepted posture, 2026-11-25).
+- **Broker outage:** Rows stay unpublished and are reclaimed on later cycles once their leases expire. Today retries run at the publish interval; exponential backoff with a cap is a target, not implemented. No row is lost; no circuit breaker is used (accepted posture, 2026-11-25).
 
 **Configuration (illustrative, not decided):**
+Keys below marked as target are not yet read by the code; only lease-seconds, batch-size and publish-interval-ms exist today.
 ```yaml
 outbox:
   publisher:
     batch-size: 100
-    send-timeout-ms: 10000
+    send-timeout-ms: 10000     # target, not implemented
     lease-seconds: 30          # illustrative; must cover the full publication budget or be renewed (G-T25)
-    retry-base-delay-ms: 5000
-    retry-max-delay-ms: 60000
-    retry-multiplier: 1.5
-    failure-threshold: 10
-    failure-window-hours: 24
+    retry-base-delay-ms: 5000  # target, not implemented
+    retry-max-delay-ms: 60000  # target, not implemented
+    retry-multiplier: 1.5      # target, not implemented
+    failure-threshold: 10      # target, not implemented
+    failure-window-hours: 24   # target, not implemented
 ```
 
 **Publisher loop (pseudocode):**
@@ -178,7 +170,7 @@ outbox:
 ## Consequences
 
 ### Positive
-- Short lease claiming is deterministic: `FOR UPDATE SKIP LOCKED` prevents two replicas from holding a valid lease on the same row at the same time.
+- Short lease claiming is deterministic: the conditional `UPDATE` (stamp the lease only if the row is unpublished and the lease is free or expired) prevents two replicas from holding a valid lease on the same row at the same time.
 - No database transaction or row lock is held while waiting for a Kafka acknowledgement, so a slow broker cannot block other writers.
 - Backoff keeps retries bounded per row; no infinite loops.
 - Failure tracking (`intentos`, `ultimo_fallo_en`, `requiere_revision`) makes debugging easier.

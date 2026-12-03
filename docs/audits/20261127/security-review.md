@@ -78,7 +78,7 @@ The clinician sees a false recommendation with a citation that looks official. T
 
 **Evidence**
 - `infra/azure/main.bicep:22-23,213-214`: `postgresAdminLogin = 'triage_admin'`, described as "both services connect with it".
-- `triage-service/deployment/k8s/configmap.yaml:14-15` and `clinical-assistant-service/deployment/k8s/configmap.yaml:42` → `triage_admin`.
+- `triage-service/deployment/k8s/configmap.yaml:15-16` and `clinical-assistant-service/deployment/k8s/configmap.yaml:13,16` → `triage_admin`.
 - `infra/azure/deploy.ps1:87,91`: the same `POSTGRES_PASSWORD` serves both services.
 - `infra/azure/main.bicep:226-227` → `publicNetworkAccess: 'Enabled'`. The only filter is the firewall rule for the cluster's egress IP (`:250-257`), which **every** pod shares.
 - The configmaps (`:11,13` and `:41`) use `sslmode=require` / `sslMode=require`, which encrypts but does **not** validate the server certificate.
