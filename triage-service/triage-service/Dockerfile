@@ -6,8 +6,10 @@ COPY . .
 RUN --mount=type=cache,id=triage-service-gradle,target=/root/.gradle sh -c "sed -i 's/\r$//' ./gradlew && sh ./gradlew bootJar --no-daemon"
 
 # Runtime stage: JRE only, non-root user.
+# apk upgrade applies the Alpine security fixes already published after the base image was built
+# (busybox, openssl). Trade-off: the result depends on the Alpine repository at build time.
 FROM eclipse-temurin:21.0.13.1_2-jre-alpine
-RUN addgroup -S app && adduser -S -G app app
+RUN apk upgrade --no-cache && addgroup -S app && adduser -S -G app app
 WORKDIR /app
 COPY --from=build --chown=app:app /workspace/build/libs/*.jar app.jar
 USER app
