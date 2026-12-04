@@ -48,6 +48,8 @@ groups:
           summary: "The circuit breaker of the LLM node {{ $labels.name }} has not closed again"
 
       # A stopped consumer reports no lag at all; TargetDown covers a stopped service.
+      # The topic is triaje.eventos, but the Kafka client replaces dots with underscores in its metric tags, so the
+      # series carries topic="triaje_eventos" (seen in the scraped labels of docs/audits/20261128/observability).
       - alert: UrgencyConsumerLagHigh
         expr: max by (partition) (kafka_consumer_fetch_manager_records_lag{topic="triaje_eventos"}) > 100
         for: 5m
