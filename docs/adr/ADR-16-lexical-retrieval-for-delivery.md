@@ -52,7 +52,7 @@ Derived from the recorded evidence in [ADR-05](ADR-05-assistant-llm-provider.md)
 | Criterion | A. Gemini embeddings + re-ingestion | B. Lexical (chosen for delivery) |
 |---|---|---|
 | Quality with paraphrases | **Not directly comparable.** Measured on the six PROTO probes (PROTO-001, PROTO-002, four PROTO-003), 5 runs each, all 5/5 passing; minimum positive top score 0.7473 against negative query 0.5842 (`gemini-embedding-2`). No paraphrase set was run with this option. | **Measured on different queries.** `SeededCorpusRn05Test`: Q1 ≈ 0.29, Q2 ≈ 0.31 (both retrieve the right protocol above 0.20), Q3 ≤ 0.14 (rejected); two marker-less paraphrases pass the same filter. `LexicalParaphraseRecallTest`: 2/15 paraphrases retrieved, 12 missed, 1 retrieved the wrong protocol (hash collision). The paraphrase set was not run on the Gemini option, so there is no head-to-head result. |
-| Spring AI / LangChain4j requirement | Would use Spring AI `EmbeddingModel` or a custom adapter. | Own adapter; the framework requirement is met by the Spring AI chat route (ADR-05). |
+| Spring AI / LangChain4j requirement | Would use Spring AI `EmbeddingModel` or a custom adapter. | Retrieval goes through the Spring AI `VectorStore` and `EmbeddingModel` abstractions (since PR #296), with the lexical adapter as the default embedding provider; the chat route also uses Spring AI (ADR-05). |
 | Work to switch | Full corpus re-embedding, migration, threshold recalibration (0.20 → 0.65 target) and a repeat of R-06 on the resulting commit. | None; current default. |
 | Risk | Remote dependency on every search; terms and availability of the provider; cost not measured. | Recall limited to lexical overlap; hash collisions between unrelated stems can retrieve the wrong protocol (1/15 measured). |
 | Determinism | Depends on the remote model version. | Deterministic. |
@@ -75,7 +75,7 @@ Option A becomes the default only when all of these are met:
 2. **A paraphrase test set with an acceptance criterion** fixed before the run (number of probes, pass rule, negative controls). `LexicalParaphraseRecallTest` provides the set and the lexical baseline (2/15). The same probes still have to be run against option A, with the pass rule agreed before that run.
 3. **A re-ingestion plan** for production and Azure: full re-embed, migration of stored vectors, and a rollback path to the lexical vectors.
 4. **Repeat R-06** (Azure functional checks) on the commit that changes the default.
-5. **Decision on the framework path:** whether retrieval goes through Spring AI `EmbeddingModel` or through the project's own adapter behind the existing port.
+5. **Framework path:** settled since PR #296: retrieval already goes through Spring AI `VectorStore` and `EmbeddingModel`; switching to option A only changes the embedding provider behind that abstraction.
 
 Until then, `EMBEDDING_PROVIDER=gemini` stays an opt-in and the threshold stays 0.20.
 

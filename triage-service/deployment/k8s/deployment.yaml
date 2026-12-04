@@ -1,4 +1,4 @@
-# Two replicas: the outbox claim (SKIP LOCKED) and the escalation (applied once, RN-03) are safe with several.
+# Two replicas: the outbox claim (conditional UPDATE on lease) and the escalation (applied once, RN-03) are safe with several.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
