@@ -1,7 +1,7 @@
 # M-6, local overlay: the in-cluster PostgreSQL replaces Azure PostgreSQL, so it needs its own allow rules on top of
 # infra/k8s/network-policies.yaml. Jaeger and its rules (OTLP/HTTP 4318) come from the base unchanged. ipBlock rules
-# do not reliably match pod addresses, hence the explicit pod selectors. Docker Desktop's default CNI does not enforce NetworkPolicy; on
-# Minikube, start with --cni=calico (or cilium) to have them enforced.
+# do not reliably match pod addresses, hence the explicit pod selectors. Docker Desktop's default CNI does not enforce
+# NetworkPolicy; on Minikube, start with --cni=calico (or cilium) to have them enforced.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
