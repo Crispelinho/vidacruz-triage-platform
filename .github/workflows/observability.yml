@@ -9,13 +9,13 @@ on:
     paths:
       - observability/**
       - docker-compose.yml
-      - k8s/local/local-jaeger.yaml
+      - infra/k8s/jaeger.yaml
       - .github/workflows/observability.yml
   pull_request:
     paths:
       - observability/**
       - docker-compose.yml
-      - k8s/local/local-jaeger.yaml
+      - infra/k8s/jaeger.yaml
       - .github/workflows/observability.yml
 
 permissions:

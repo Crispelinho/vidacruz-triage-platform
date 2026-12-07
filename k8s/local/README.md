@@ -26,11 +26,6 @@ minikube image load clinical-assistant-service:local
 
 Render first, then apply:
 
-> **Warning:** these two commands currently fail with an ID conflict on Deployment `jaeger`, because the
-> Jaeger Deployment is defined twice (`infra/k8s/jaeger.yaml` and `k8s/local/local-jaeger.yaml`). They will
-> keep failing until the duplicate is removed. Rendering `infra/k8s` alone (`kubectl kustomize ./infra/k8s`)
-> succeeds.
-
 ```bash
 kubectl kustomize ./k8s/local
 kubectl apply -k ./k8s/local
