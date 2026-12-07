@@ -17,11 +17,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import com.vidacruz.triageservice.event.infrastructure.OutboxEvento;
@@ -144,15 +146,31 @@ class OutboxPublisherTest {
 	}
 
 	@Test
-	void quarantinesARowOnItsLastAllowedFailure() {
+	void quarantinesABadRowOnItsLastAllowedFailure() {
+		// KafkaTemplate wraps the producer error, so the row error is found in the cause chain.
+		assertQuarantineFlag(OutboxPublisher.MAX_ATTEMPTS - 1,
+				new KafkaException("Send failed", new RecordTooLargeException("record too large")), true);
+	}
+
+	@Test
+	void keepsRetryingABadRowThatHasFewerFailuresThanTheLimit() {
+		assertQuarantineFlag(0, new KafkaException("Send failed", new RecordTooLargeException("record too large")), false);
+	}
+
+	@Test
+	void neverQuarantinesARowBecauseTheBrokerIsUnavailable() {
+		assertQuarantineFlag(OutboxPublisher.MAX_ATTEMPTS * 10,
+				new org.apache.kafka.common.errors.TimeoutException("broker unavailable"), false);
+	}
+
+	private void assertQuarantineFlag(int previousAttempts, Throwable failure, boolean expected) {
 		OutboxEvento event = new OutboxEvento(UUID.randomUUID(), "paciente_registrado", "{}", UUID.randomUUID(),
 				1, OffsetDateTime.now(), UUID.randomUUID());
-		event.setIntentos(OutboxPublisher.MAX_ATTEMPTS - 1);
+		event.setIntentos(previousAttempts);
 		when(repository.findUnpublishedWithoutLease(10)).thenReturn(Flux.just(event));
 		when(repository.claimLeaseIfAvailable(any(UUID.class), any(OffsetDateTime.class), anyString()))
 				.thenReturn(Mono.just(1));
-		when(kafkaTemplate.send(any(ProducerRecord.class)))
-				.thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker rejected")));
+		when(kafkaTemplate.send(any(ProducerRecord.class))).thenReturn(CompletableFuture.failedFuture(failure));
 		when(repository.markPublished(any(UUID.class), any(OffsetDateTime.class))).thenReturn(Mono.empty());
 		when(repository.recordFailure(any(UUID.class), anyString(), any(Boolean.class))).thenReturn(Mono.empty());
 
@@ -163,28 +181,7 @@ class OutboxPublisherTest {
 				.verifyComplete();
 
 		verify(repository).recordFailure(org.mockito.ArgumentMatchers.eq(event.getEventId()),
-				anyString(), org.mockito.ArgumentMatchers.eq(true));
-	}
-
-	@Test
-	void keepsRetryingARowThatHasFewerFailuresThanTheLimit() {
-		OutboxEvento event = new OutboxEvento(UUID.randomUUID(), "paciente_registrado", "{}", UUID.randomUUID(),
-				1, OffsetDateTime.now(), UUID.randomUUID());
-		when(repository.findUnpublishedWithoutLease(10)).thenReturn(Flux.just(event));
-		when(repository.claimLeaseIfAvailable(any(UUID.class), any(OffsetDateTime.class), anyString()))
-				.thenReturn(Mono.just(1));
-		when(kafkaTemplate.send(any(ProducerRecord.class)))
-				.thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker rejected")));
-		when(repository.markPublished(any(UUID.class), any(OffsetDateTime.class))).thenReturn(Mono.empty());
-		when(repository.recordFailure(any(UUID.class), anyString(), any(Boolean.class))).thenReturn(Mono.empty());
-
-		OutboxPublisher publisher = new OutboxPublisher(repository, kafkaTemplate, "triaje.eventos", 10, 30, 60000);
-
-		StepVerifier.create(publisher.publish())
-				.expectNext(0)
-				.verifyComplete();
-
-		verify(repository).recordFailure(any(UUID.class), anyString(), org.mockito.ArgumentMatchers.eq(false));
+				anyString(), org.mockito.ArgumentMatchers.eq(expected));
 	}
 
 	@Test

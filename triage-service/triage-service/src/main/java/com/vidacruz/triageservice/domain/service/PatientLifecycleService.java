@@ -85,8 +85,8 @@ public class PatientLifecycleService {
 		boolean consultation = IN_CONSULTATION.equals(requestedStatus);
 		String eventType = consultation ? CONSULTATION_EVENT : DISCHARGE_EVENT;
 		String auditType = consultation ? CONSULTATION_AUDIT : DISCHARGE_AUDIT;
-		// nivel is carried so the assistant projection can apply the event even when it has not seen the registration yet
-		// (the Redis Lua drops a level-less event with nothing stored, which made the patient vanish: ghost patient).
+		// nivel lets the assistant projection apply a transition that arrives before its registration (a failed
+		// registration is published again later). Without it the transition is dropped and the patient stays waiting.
 		Map<String, Object> payload = consultation
 				? Map.of("nivel", patient.level(), "estadoAnterior", previousStatus,
 						"fechaEntradaConsulta", changedAt.toString())

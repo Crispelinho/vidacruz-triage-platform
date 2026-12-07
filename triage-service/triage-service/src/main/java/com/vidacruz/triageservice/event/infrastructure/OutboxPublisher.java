@@ -8,6 +8,8 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +39,7 @@ public class OutboxPublisher {
 
 	private final OutboxEventoRepository repository;
 	private final KafkaTemplate<String, String> kafkaTemplate;
-	/** Failed publication attempts before a row is quarantined and no longer retried automatically. */
+	/** Failed attempts after which a row that fails because of its own content is no longer retried. */
 	static final int MAX_ATTEMPTS = 10;
 	private final String topic;
 	private final int batchSize;
@@ -119,6 +121,19 @@ public class OutboxPublisher {
 		return new ProducerRecord<>(topic, null, event.getPacienteId().toString(), event.getPayload(), headers);
 	}
 
+	/**
+	 * True when the record itself cannot be published. Broker, network and configuration failures are not row errors:
+	 * counting them would quarantine every pending row during an outage (ADR-03: no row is lost).
+	 */
+	private static boolean isRowError(Throwable error) {
+		for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+			if (cause instanceof RecordTooLargeException || cause instanceof SerializationException) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private Mono<Integer> publishOne(OutboxEvento event) {
 		OffsetDateTime leaseUntil = OffsetDateTime.ofInstant(
 				Instant.now().plusSeconds(leaseSeconds), ZoneOffset.UTC);
@@ -141,10 +156,10 @@ public class OutboxPublisher {
 							.thenReturn(1);
 				})
 				.onErrorResume(error -> {
-					// A row that keeps failing is quarantined (requiere_revision): the query skips it and the
-					// OutboxEventsNeedReview alert fires. Without this, one poison row is retried forever.
+					// A bad row is quarantined (requiere_revision): the query skips it and the OutboxEventsNeedReview
+					// alert fires. Without this it is retried forever.
 					int attemptsAfterThis = (event.getIntentos() == null ? 0 : event.getIntentos()) + 1;
-					boolean quarantine = attemptsAfterThis >= MAX_ATTEMPTS;
+					boolean quarantine = attemptsAfterThis >= MAX_ATTEMPTS && isRowError(error);
 					return repository.recordFailure(
 							event.getEventId(),
 							error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage(),

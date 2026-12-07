@@ -6,9 +6,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Reports a stopped urgency consumer in {@code /actuator/health}. Without it a consumer stall only shows as lag, and the
- * lag alert filters on the topic label. It is not part of the readiness group, so a stall does not remove the pod from
- * service: the projection stays readable, only stale.
+ * Reports in {@code /actuator/health} that the urgency consumer subscription has ended. A consumer that fails and keeps
+ * restarting still reports UP; the consumer lag alert covers that case. It is not part of the readiness group, so it does
+ * not remove the pod from service: the projection stays readable, only stale.
  */
 @Component
 @ConditionalOnProperty(prefix = "adapters.kafka.patient-events", name = "enabled",
