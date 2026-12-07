@@ -37,6 +37,8 @@ public class OutboxPublisher {
 
 	private final OutboxEventoRepository repository;
 	private final KafkaTemplate<String, String> kafkaTemplate;
+	/** Failed publication attempts before a row is quarantined and no longer retried automatically. */
+	static final int MAX_ATTEMPTS = 10;
 	private final String topic;
 	private final int batchSize;
 	private final long leaseSeconds;
@@ -138,11 +140,24 @@ public class OutboxPublisher {
 									OffsetDateTime.now(ZoneOffset.UTC)))
 							.thenReturn(1);
 				})
-				.onErrorResume(error -> repository.recordFailure(
-						event.getEventId(),
-						error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage(),
-						false)
-						.doOnSuccess(ignored -> log.error("Failed to publish outbox event {}", event.getEventId(), error))
-						.thenReturn(0));
+				.onErrorResume(error -> {
+					// A row that keeps failing is quarantined (requiere_revision): the query skips it and the
+					// OutboxEventsNeedReview alert fires. Without this, one poison row is retried forever.
+					int attemptsAfterThis = (event.getIntentos() == null ? 0 : event.getIntentos()) + 1;
+					boolean quarantine = attemptsAfterThis >= MAX_ATTEMPTS;
+					return repository.recordFailure(
+							event.getEventId(),
+							error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage(),
+							quarantine)
+							.doOnSuccess(ignored -> {
+								if (quarantine) {
+									log.error("Outbox event {} quarantined after {} failed attempts", event.getEventId(),
+											attemptsAfterThis, error);
+								} else {
+									log.error("Failed to publish outbox event {}", event.getEventId(), error);
+								}
+							})
+							.thenReturn(0);
+				});
 	}
 }

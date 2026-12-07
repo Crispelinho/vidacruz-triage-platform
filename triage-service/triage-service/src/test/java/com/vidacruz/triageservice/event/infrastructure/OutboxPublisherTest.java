@@ -144,6 +144,50 @@ class OutboxPublisherTest {
 	}
 
 	@Test
+	void quarantinesARowOnItsLastAllowedFailure() {
+		OutboxEvento event = new OutboxEvento(UUID.randomUUID(), "paciente_registrado", "{}", UUID.randomUUID(),
+				1, OffsetDateTime.now(), UUID.randomUUID());
+		event.setIntentos(OutboxPublisher.MAX_ATTEMPTS - 1);
+		when(repository.findUnpublishedWithoutLease(10)).thenReturn(Flux.just(event));
+		when(repository.claimLeaseIfAvailable(any(UUID.class), any(OffsetDateTime.class), anyString()))
+				.thenReturn(Mono.just(1));
+		when(kafkaTemplate.send(any(ProducerRecord.class)))
+				.thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker rejected")));
+		when(repository.markPublished(any(UUID.class), any(OffsetDateTime.class))).thenReturn(Mono.empty());
+		when(repository.recordFailure(any(UUID.class), anyString(), any(Boolean.class))).thenReturn(Mono.empty());
+
+		OutboxPublisher publisher = new OutboxPublisher(repository, kafkaTemplate, "triaje.eventos", 10, 30, 60000);
+
+		StepVerifier.create(publisher.publish())
+				.expectNext(0)
+				.verifyComplete();
+
+		verify(repository).recordFailure(org.mockito.ArgumentMatchers.eq(event.getEventId()),
+				anyString(), org.mockito.ArgumentMatchers.eq(true));
+	}
+
+	@Test
+	void keepsRetryingARowThatHasFewerFailuresThanTheLimit() {
+		OutboxEvento event = new OutboxEvento(UUID.randomUUID(), "paciente_registrado", "{}", UUID.randomUUID(),
+				1, OffsetDateTime.now(), UUID.randomUUID());
+		when(repository.findUnpublishedWithoutLease(10)).thenReturn(Flux.just(event));
+		when(repository.claimLeaseIfAvailable(any(UUID.class), any(OffsetDateTime.class), anyString()))
+				.thenReturn(Mono.just(1));
+		when(kafkaTemplate.send(any(ProducerRecord.class)))
+				.thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker rejected")));
+		when(repository.markPublished(any(UUID.class), any(OffsetDateTime.class))).thenReturn(Mono.empty());
+		when(repository.recordFailure(any(UUID.class), anyString(), any(Boolean.class))).thenReturn(Mono.empty());
+
+		OutboxPublisher publisher = new OutboxPublisher(repository, kafkaTemplate, "triaje.eventos", 10, 30, 60000);
+
+		StepVerifier.create(publisher.publish())
+				.expectNext(0)
+				.verifyComplete();
+
+		verify(repository).recordFailure(any(UUID.class), anyString(), org.mockito.ArgumentMatchers.eq(false));
+	}
+
+	@Test
 	void timerStartsTheNextCycleAfterASlowOneInsteadOfQueuingTicks() {
 		int batchSize = 10;
 		long intervalMs = 20;

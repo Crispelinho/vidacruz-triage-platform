@@ -25,6 +25,7 @@ public interface OutboxEventoRepository extends R2dbcRepository<OutboxEvento, UU
                                         @Param("leaseOwner") String leaseOwner);
 
     @Query("SELECT * FROM outbox_evento WHERE publicado_en IS NULL " +
+           "AND requiere_revision = FALSE " +
            "AND (lease_until IS NULL OR lease_until < CURRENT_TIMESTAMP) " +
            "ORDER BY created_at ASC LIMIT :limit")
     Flux<OutboxEvento> findUnpublishedWithoutLease(@Param("limit") int limit);
