@@ -23,12 +23,8 @@ spec:
         - name: jaeger
           # Pinned below 2.23.0 on purpose, same image as docker-compose.yml: 2.21 removed the v1 query API that
           # Grafana 12.1.1 uses. It lacks the 2.21-2.23 hardening; the upgrade condition is written there.
-          # Pinned below 2.23.0 on purpose, same image as docker-compose.yml: 2.21 removed the v1 query API that
-          # Grafana 12.1.1 uses. It lacks the 2.21-2.23 hardening; the upgrade condition is written there.
           image: jaegertracing/jaeger:2.20.0
           imagePullPolicy: IfNotPresent
-          # The default keeps 100000 traces in memory: on AKS the pod reached the 512Mi limit, was OOMKilled and lost
-          # every trace. 5000 stayed near 423MiB after 15000 traces of 42 spans in a local load test.
           # The default keeps 100000 traces in memory: on AKS the pod reached the 512Mi limit, was OOMKilled and lost
           # every trace. 5000 stayed near 423MiB after 15000 traces of 42 spans in a local load test.
           args:

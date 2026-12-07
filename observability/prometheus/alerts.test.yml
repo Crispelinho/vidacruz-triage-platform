@@ -19,7 +19,7 @@ tests:
         values: "0x80"
       - series: 'resilience4j_circuitbreaker_state{name="ollama",state="open"}'
         values: "0x80"
-      - series: 'kafka_consumer_fetch_manager_records_lag{topic="triaje.eventos",partition="0"}'
+      - series: 'kafka_consumer_fetch_manager_records_lag{topic="triaje_eventos",partition="0"}'
         values: "3x80"
       - series: 'triage_outbox_oldest_pending_age_seconds'
         values: "4x80"
@@ -167,7 +167,7 @@ tests:
   - name: sustained consumer lag is pending, then firing
     interval: 15s
     input_series:
-      - series: 'kafka_consumer_fetch_manager_records_lag{topic="triaje.eventos",partition="1"}'
+      - series: 'kafka_consumer_fetch_manager_records_lag{topic="triaje_eventos",partition="1"}'
         values: "500x40"
     promql_expr_test:
       - expr: count by (alertname, alertstate, partition) (ALERTS)

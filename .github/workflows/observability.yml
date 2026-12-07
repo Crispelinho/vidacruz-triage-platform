@@ -10,12 +10,14 @@ on:
       - observability/**
       - docker-compose.yml
       - infra/k8s/jaeger.yaml
+      - k8s/local/kustomization.yaml
       - .github/workflows/observability.yml
   pull_request:
     paths:
       - observability/**
       - docker-compose.yml
       - infra/k8s/jaeger.yaml
+      - k8s/local/kustomization.yaml
       - .github/workflows/observability.yml
 
 permissions:

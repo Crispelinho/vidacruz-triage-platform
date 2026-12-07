@@ -195,7 +195,7 @@
       "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
       "targets": [{
         "refId": "A",
-        "expr": "max by (partition) (kafka_consumer_fetch_manager_records_lag{topic=\"triaje.eventos\"})",
+        "expr": "max by (partition) (kafka_consumer_fetch_manager_records_lag{topic=\"triaje_eventos\"})",
         "legendFormat": "partition {{partition}}"
       }]
     },
