@@ -75,7 +75,7 @@ A reactive publisher faces three decisions:
 
 **Failure handling (as implemented):**
 - **Transient failure (network timeout, broker slow):** the failure is recorded and the batch continues with the next row. The row is retried on the first cycle after its lease expires.
-- **Persistent failure (bad row):** the target is to set `requiere_revision = TRUE` after a threshold and window (for example, 10 failures in 24 hours) and to skip flagged rows. Neither part is implemented: the flag is always written as `FALSE`, and the pending-row query does not filter on it, so a bad row is retried indefinitely without blocking other rows.
+- **Persistent failure (bad row):** when a row has failed 10 times and the failure comes from the record itself (`RecordTooLargeException` or `SerializationException`), `requiere_revision` is set to `TRUE`, the pending-row query skips the row and the `OutboxEventsNeedReview` alert fires. Broker, network and configuration failures never set the flag, so an outage cannot quarantine healthy rows; a bad row that fails with any other error is retried indefinitely without blocking other rows. The threshold is a constant and there is no time window (both are targets). An operator clears the flag by hand.
 - **Broker outage:** rows stay unpublished and are retried after their leases expire. There is no exponential backoff today. No row is lost; no circuit breaker is used (accepted posture, 2026-11-25).
 
 **Configuration (illustrative, not decided):**
@@ -163,7 +163,7 @@ Checked against `OutboxPublisher` and `OutboxEventoRepository`. This section cha
 | Send timeout | Implemented, equal to `lease-seconds`; no separate key |
 | Failure recording (`intentos`, `ultimo_fallo_en`, `ultimo_error`) | Implemented |
 | Exponential backoff, transient-only `retryWhen` (G-T25 table and precision 3) | Not implemented |
-| `requiere_revision` flagging and skipping of flagged rows | Not implemented |
+| `requiere_revision` flagging and skipping of flagged rows | Implemented for record-level errors after 10 attempts; no time window or configuration key |
 | Mark guarded by lease ownership | Not implemented |
 
 ## Consequences
@@ -179,7 +179,7 @@ Checked against `OutboxPublisher` and `OutboxEventoRepository`. This section cha
 ### Negative
 - **On a long broker outage:** rows backlog in the outbox. The publisher keeps reclaiming and retrying after each lease expiry until the broker recovers.
   - **Mitigation:** Kafka retention (OD-3: 30 days) must be verified as configuration before this ADR is accepted. If the broker is down longer than retention, events are lost from Kafka and cannot be recovered from it; full reconstruction uses the accepted durable record `EventoHistorico` (OPEN-09/10 closed as Option A on 2026-11-25). The retained-outbox alternative was rejected.
-- **Operator intervention required (target design):** Rows flagged with `requiere_revision = TRUE` must be cleared manually or via a dashoard. No automatic recovery.
+- **Operator intervention required:** Rows flagged with `requiere_revision = TRUE` must be cleared manually. No automatic recovery.
   - **Mitigation:** Alerting on threshold (NFR-07) so operators are notified immediately.
 
 ---
