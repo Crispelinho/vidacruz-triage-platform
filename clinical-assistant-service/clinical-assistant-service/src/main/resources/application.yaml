@@ -74,7 +74,8 @@ clinical:
       minimum-number-of-calls: 10
       failure-rate-threshold: 50
       slow-call-rate-threshold: 100
-      slow-call-duration-threshold: 20s
+      # Below rag.llm.timeout (15s), so a call slower than 10s counts as slow. The former 20s was above the timeout and never counted.
+      slow-call-duration-threshold: 10s
       wait-duration-in-open-state: 30s
       permitted-calls-in-half-open-state: 3
 

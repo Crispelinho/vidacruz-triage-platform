@@ -49,7 +49,7 @@ groups:
 
       # A stopped consumer reports no lag at all; TargetDown covers a stopped service.
       - alert: UrgencyConsumerLagHigh
-        expr: max by (partition) (kafka_consumer_fetch_manager_records_lag{topic="triaje_eventos"}) > 100
+        expr: max by (partition) (kafka_consumer_fetch_manager_records_lag{topic="triaje.eventos"}) > 100
         for: 5m
         labels:
           severity: warning
