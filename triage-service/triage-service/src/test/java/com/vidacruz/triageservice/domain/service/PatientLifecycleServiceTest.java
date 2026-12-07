@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,27 @@ class PatientLifecycleServiceTest {
 		verify(outboxWriter).write(eq(patientId), eq(PatientLifecycleService.CONSULTATION_EVENT),
 				anyMap(), any(Instant.class));
 		verify(alertRepository).resolveForPatient(eq(patientId), any(Instant.class));
+	}
+
+	@Test
+	void lostRaceWithEmptyUpdateResultIsRejectedAndWritesNothing() {
+		UUID patientId = UUID.randomUUID();
+		Instant registeredAt = Instant.now().minus(3, ChronoUnit.MINUTES);
+		AtomicBoolean written = new AtomicBoolean(false);
+		when(patientStore.findById(patientId)).thenReturn(Mono.just(patient(patientId,
+				PatientLifecycleService.REGISTERED, false, registeredAt, registeredAt)));
+		when(patientStore.changeStatus(eq(patientId), eq(PatientLifecycleService.REGISTERED),
+				eq(PatientLifecycleService.IN_CONSULTATION), any(Instant.class))).thenReturn(Mono.empty());
+		// The chain is assembled before it runs, so only a subscription shows whether a write happened.
+		when(auditStore.append(any(AuditEntry.class))).thenReturn(Mono.fromRunnable(() -> written.set(true)));
+		when(outboxWriter.write(any(UUID.class), anyString(), anyMap(), any(Instant.class)))
+				.thenReturn(Mono.fromRunnable(() -> written.set(true)));
+
+		StepVerifier.create(service.changeStatus(patientId, PatientLifecycleService.IN_CONSULTATION))
+				.expectError(InvalidStateTransitionException.class)
+				.verify();
+
+		assertThat(written).isFalse();
 	}
 
 	@Test
