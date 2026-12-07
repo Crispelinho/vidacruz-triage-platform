@@ -12,7 +12,7 @@ import com.vidacruz.triageservice.domain.dto.PatientDetailResponse;
 import com.vidacruz.triageservice.domain.exception.InvalidStateTransitionException;
 import com.vidacruz.triageservice.domain.exception.PatientNotFoundException;
 import com.vidacruz.triageservice.domain.model.AuditEntry;
-import com.vidacruz.triageservice.domain.model.MedicalAlertRepository;
+import com.vidacruz.triageservice.domain.port.MedicalAlertRepository;
 import com.vidacruz.triageservice.domain.model.PatientSnapshot;
 import com.vidacruz.triageservice.domain.port.AuditStore;
 import com.vidacruz.triageservice.domain.port.OutboxWriter;

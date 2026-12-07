@@ -4,7 +4,7 @@ import com.vidacruz.triageservice.domain.exception.InvalidReportRequestException
 import com.vidacruz.triageservice.domain.model.TriageLevel;
 import com.vidacruz.triageservice.domain.report.OperationReport;
 import com.vidacruz.triageservice.domain.report.OperationStats;
-import com.vidacruz.triageservice.domain.report.OperationReportRepository;
+import com.vidacruz.triageservice.domain.port.OperationReportRepository;
 import com.vidacruz.triageservice.domain.report.ReportPeriod;
 import com.vidacruz.triageservice.domain.report.ReportPolicy;
 import org.junit.jupiter.api.Test;

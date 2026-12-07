@@ -21,9 +21,9 @@ import com.vidacruz.triageservice.domain.exception.AlertNotFoundException;
 import com.vidacruz.triageservice.domain.exception.InvalidAlertRequestException;
 import com.vidacruz.triageservice.domain.model.AlertStatus;
 import com.vidacruz.triageservice.domain.model.MedicalAlert;
-import com.vidacruz.triageservice.domain.model.MedicalAlertRepository;
+import com.vidacruz.triageservice.domain.port.MedicalAlertRepository;
 import com.vidacruz.triageservice.domain.model.TriageLevel;
-import com.vidacruz.triageservice.domain.model.TriageMetrics;
+import com.vidacruz.triageservice.domain.port.TriageMetrics;
 
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
