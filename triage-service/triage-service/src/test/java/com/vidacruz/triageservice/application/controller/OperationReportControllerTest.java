@@ -3,7 +3,7 @@ package com.vidacruz.triageservice.application.controller;
 import com.vidacruz.triageservice.domain.model.TriageLevel;
 import com.vidacruz.triageservice.domain.report.HourlyOperation;
 import com.vidacruz.triageservice.domain.report.OperationReport;
-import com.vidacruz.triageservice.domain.report.OperationReportRepository;
+import com.vidacruz.triageservice.domain.port.OperationReportRepository;
 import com.vidacruz.triageservice.domain.report.OperationStats;
 import com.vidacruz.triageservice.domain.report.ReportPeriod;
 import com.vidacruz.triageservice.domain.report.ReportPolicy;

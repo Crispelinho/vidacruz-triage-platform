@@ -12,7 +12,7 @@ import com.vidacruz.triageservice.domain.dto.PatientDetailResponse;
 import com.vidacruz.triageservice.domain.exception.InvalidStateTransitionException;
 import com.vidacruz.triageservice.domain.exception.PatientNotFoundException;
 import com.vidacruz.triageservice.domain.model.AuditEntry;
-import com.vidacruz.triageservice.domain.model.MedicalAlertRepository;
+import com.vidacruz.triageservice.domain.port.MedicalAlertRepository;
 import com.vidacruz.triageservice.domain.model.PatientSnapshot;
 import com.vidacruz.triageservice.domain.port.AuditStore;
 import com.vidacruz.triageservice.domain.port.OutboxWriter;
@@ -85,12 +85,18 @@ public class PatientLifecycleService {
 		boolean consultation = IN_CONSULTATION.equals(requestedStatus);
 		String eventType = consultation ? CONSULTATION_EVENT : DISCHARGE_EVENT;
 		String auditType = consultation ? CONSULTATION_AUDIT : DISCHARGE_AUDIT;
+		// nivel lets the assistant projection apply a transition that arrives before its registration (a failed
+		// registration is published again later). Without it the transition is dropped and the patient stays waiting.
 		Map<String, Object> payload = consultation
-				? Map.of("estadoAnterior", previousStatus, "fechaEntradaConsulta", changedAt.toString())
-				: Map.of("estadoAnterior", previousStatus, "fechaAlta", changedAt.toString());
+				? Map.of("nivel", patient.level(), "estadoAnterior", previousStatus,
+						"fechaEntradaConsulta", changedAt.toString())
+				: Map.of("nivel", patient.level(), "estadoAnterior", previousStatus,
+						"fechaAlta", changedAt.toString());
 
 		Mono<?> atomicWrite = patientStore
 				.changeStatus(patient.id(), previousStatus, requestedStatus, changedAt)
+				// An empty result must count as a lost race, not as success: otherwise audit and outbox are written anyway.
+				.defaultIfEmpty(0)
 				.flatMap(updated -> updated == 1
 						? Mono.empty()
 						: Mono.error(new InvalidStateTransitionException(

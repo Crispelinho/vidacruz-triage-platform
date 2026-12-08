@@ -7,7 +7,7 @@ import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 
 import com.vidacruz.triageservice.domain.model.MedicalAlert;
-import com.vidacruz.triageservice.domain.model.MedicalAlertRepository;
+import com.vidacruz.triageservice.domain.port.MedicalAlertRepository;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;

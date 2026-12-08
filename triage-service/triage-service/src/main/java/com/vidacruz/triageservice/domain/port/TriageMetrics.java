@@ -1,4 +1,6 @@
-package com.vidacruz.triageservice.domain.model;
+package com.vidacruz.triageservice.domain.port;
+
+import com.vidacruz.triageservice.domain.model.TriageLevel;
 
 /**
  * Business events of the triage, recorded only after the write that caused them commits (NFR-07).

@@ -16,7 +16,7 @@ import com.vidacruz.triageservice.domain.model.IdempotencyKey;
 import com.vidacruz.triageservice.domain.model.PatientRegistration;
 import com.vidacruz.triageservice.domain.model.PatientSnapshot;
 import com.vidacruz.triageservice.domain.model.TriageLevel;
-import com.vidacruz.triageservice.domain.model.TriageMetrics;
+import com.vidacruz.triageservice.domain.port.TriageMetrics;
 import com.vidacruz.triageservice.domain.port.AuditStore;
 import com.vidacruz.triageservice.domain.port.IdempotencyStore;
 import com.vidacruz.triageservice.domain.port.OutboxWriter;

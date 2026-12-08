@@ -3,6 +3,7 @@
 Run from the repository root (needs Docker): python -m unittest discover -s observability/tests -v
 """
 
+import re
 import unittest
 
 import promtool
@@ -29,6 +30,16 @@ class AlertRules(unittest.TestCase):
 
     def test_each_rule_goes_pending_or_firing_and_stays_quiet_when_it_should(self):
         self.assert_promtool("test", "rules", "alerts.test.yml")
+
+    def test_lag_rule_uses_the_kafka_metric_form_of_the_runtime_topic(self):
+        # The Kafka client tags its metrics with the topic name after replacing "." by "_".
+        config = (promtool.ROOT / "clinical-assistant-service/clinical-assistant-service/src/main/resources/"
+                  "application.yaml").read_text(encoding="utf-8")
+        topic = re.search(r"topic: \$\{PATIENT_EVENTS_TOPIC:([^}]+)\}", config).group(1)
+        label = 'topic="%s"' % topic.replace(".", "_")
+        self.assertIn(label, (PROMETHEUS / "alerts.yml").read_text(encoding="utf-8"))
+        dashboard = (promtool.ROOT / "observability/grafana/dashboards/vidacruz.json").read_text(encoding="utf-8")
+        self.assertIn(label.replace('"', '\\"'), dashboard)
 
     def test_no_notification_channel_is_configured(self):
         self.assertNotIn("alerting:", (PROMETHEUS / "prometheus.yml").read_text(encoding="utf-8"))
