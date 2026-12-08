@@ -2,7 +2,7 @@ package com.vidacruz.triageservice.domain.service;
 
 import com.vidacruz.triageservice.domain.report.OperationReport;
 import com.vidacruz.triageservice.domain.report.ReportPolicy;
-import com.vidacruz.triageservice.domain.report.OperationReportRepository;
+import com.vidacruz.triageservice.domain.port.OperationReportRepository;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;

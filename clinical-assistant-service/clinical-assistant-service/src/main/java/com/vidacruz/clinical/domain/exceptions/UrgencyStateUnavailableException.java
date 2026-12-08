@@ -1,4 +1,4 @@
-package com.vidacruz.clinical.infrastructure.adapters;
+package com.vidacruz.clinical.domain.exceptions;
 
 /**
  * Raised when Redis cannot serve the urgency projection, so the API can answer 503 instead of an opaque error.

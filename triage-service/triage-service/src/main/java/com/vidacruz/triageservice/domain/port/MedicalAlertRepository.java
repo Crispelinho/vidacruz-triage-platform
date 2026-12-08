@@ -1,4 +1,6 @@
-package com.vidacruz.triageservice.domain.model;
+package com.vidacruz.triageservice.domain.port;
+
+import com.vidacruz.triageservice.domain.model.MedicalAlert;
 
 import java.time.Instant;
 import java.util.UUID;
