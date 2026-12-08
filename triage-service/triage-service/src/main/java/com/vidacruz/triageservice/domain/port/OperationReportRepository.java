@@ -1,4 +1,7 @@
-package com.vidacruz.triageservice.domain.report;
+package com.vidacruz.triageservice.domain.port;
+
+import com.vidacruz.triageservice.domain.report.OperationReport;
+import com.vidacruz.triageservice.domain.report.ReportPeriod;
 
 import reactor.core.publisher.Mono;
 

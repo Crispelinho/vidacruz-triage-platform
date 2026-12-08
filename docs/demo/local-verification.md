@@ -137,7 +137,7 @@ Check the rules and the dashboard queries with `promtool`, and the pinned Jaeger
 python -m unittest discover -s observability/tests -v
 ```
 
-The `observability` workflow runs the same command on pull requests, and on pushes to `develop` and `main`, that change `observability/**`, `docker-compose.yml`, `k8s/local/local-jaeger.yaml` or the workflow itself.
+The `observability` workflow runs the same command on pull requests, and on pushes to `develop` and `main`, that change `observability/**`, `docker-compose.yml`, `infra/k8s/jaeger.yaml`, `k8s/local/kustomization.yaml` or the workflow itself.
 
 ## 8. NFR-16 — one trace across both services
 

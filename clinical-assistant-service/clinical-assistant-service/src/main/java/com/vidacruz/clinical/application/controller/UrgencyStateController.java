@@ -1,10 +1,10 @@
 package com.vidacruz.clinical.application.controller;
 
 import com.vidacruz.clinical.application.dto.UrgencyStateResponse;
+import com.vidacruz.clinical.domain.exceptions.UrgencyStateUnavailableException;
 import com.vidacruz.clinical.domain.model.urgency.TriageLevel;
 import com.vidacruz.clinical.domain.model.urgency.UrgencyState;
 import com.vidacruz.clinical.domain.services.GetUrgencyStateUseCase;
-import com.vidacruz.clinical.infrastructure.adapters.UrgencyStateUnavailableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -18,7 +18,7 @@ Start here. This index lists the **canonical** record for each decision, where i
 |---|---|---|---|
 | [ADR-01](ADR-01-service-decomposition.md) | Two services: Triage and Clinical Assistant, no synchronous call between them | Proposed | `triage-service/`, `clinical-assistant-service/` |
 | [ADR-02](ADR-02-assistant-kafka-consumer.md) | Assistant consumes `triaje.eventos` with reactor-kafka, all four events | Proposed | `TriageEventsConsumer` |
-| [ADR-03](ADR-03-transactional-outbox.md) | Transactional outbox for event publication (lease + `SKIP LOCKED`) | Proposed | `OutboxEventWriter`, `OutboxPublisher` |
+| [ADR-03](ADR-03-transactional-outbox.md) | Transactional outbox for event publication (lease + conditional update claim) | Proposed | `OutboxEventWriter`, `OutboxPublisher` |
 | [ADR-04](ADR-04-pgvector-jdbc-isolation.md) | pgvector as vector store; JDBC isolated on a bounded scheduler | Proposed (amended 2026-12-01 to the implemented Option D) | `SpringAiPgvectorStore`, `EmbeddingProviderModel`, `PgvectorVectorStoreAdapter`, `VectorRepository` |
 | [ADR-05](ADR-05-assistant-llm-provider.md) | LLM chain (Ollama, Gemini, OpenCode) with Spring AI `ChatClient`; embedding model | Proposed | `ResilientLLMRouter`, `SpringAIChatAdapter`, `PiiRedactingLLMProvider`, `LexicalEmbeddingAdapter` |
 | [ADR-07](ADR-07-authentication-api-key.md) | Authentication with `X-API-Key`; JWT rejected | **Accepted** | `ApiKeyAuthenticationFilter` (both services) |
