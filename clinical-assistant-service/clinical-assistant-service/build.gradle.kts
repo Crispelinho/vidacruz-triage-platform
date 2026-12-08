@@ -17,8 +17,12 @@ repositories {
 	mavenCentral()
 }
 
-extra["springAiVersion"] = "1.1.1"
+extra["springAiVersion"] = "1.1.8"
 extra["springCloudVersion"] = "2025.0.3"
+// Managed-version overrides for HIGH/CRITICAL CVE remediation (ADR-11 scanner evidence).
+extra["jackson-bom.version"] = "2.21.7"
+extra["netty.version"] = "4.1.137.Final"
+extra["postgresql.version"] = "42.7.12"
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -34,7 +38,14 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webflux")
 	// springdoc 2.x targets Spring Boot 3.x and serves /v3/api-docs plus the Swagger UI behind the public /docs routes.
 	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:2.10.1")
-	implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
+	// RAG retrieval runs on Spring AI's VectorStore and EmbeddingModel abstractions; the store implementation is our own
+	// (SpringAiPgvectorStore over VectorRepository), so only the vector-store API is needed, not the pgvector starter.
+	implementation("org.springframework.ai:spring-ai-vector-store")
+	// ADR-05 experiment: all three C17 chat nodes run on Spring AI ChatClient. The ollama starter supplies its
+	// ChatModel; the other two providers are built explicitly from custom properties (no second autoconfiguration).
+	implementation("org.springframework.ai:spring-ai-starter-model-ollama")
+	implementation("org.springframework.ai:spring-ai-google-genai")
+	implementation("org.springframework.ai:spring-ai-openai")
 	implementation("org.springframework.cloud:spring-cloud-starter-circuitbreaker-reactor-resilience4j")
 	implementation("org.flywaydb:flyway-core")
 	implementation("org.flywaydb:flyway-database-postgresql")
@@ -61,10 +72,31 @@ dependencyManagement {
 		mavenBom("org.springframework.ai:spring-ai-bom:${property("springAiVersion")}")
 		mavenBom("org.springframework.cloud:spring-cloud-dependencies:${property("springCloudVersion")}")
 	}
+	dependencies {
+		dependency("com.google.guava:guava:33.7.2-jre")
+		dependency("org.bouncycastle:bcprov-jdk18on:1.85")
+		dependency("org.xerial.snappy:snappy-java:1.1.10.9")
+		dependency("at.yawk.lz4:lz4-java:1.11.4")
+		// Spring AI 1.1.8 pulls MCP SDK 0.18.3; the CVE fix starts at 1.0.0.
+		dependency("io.modelcontextprotocol.sdk:mcp-core:1.0.0")
+		dependency("io.modelcontextprotocol.sdk:mcp-json-jackson2:1.0.0")
+	}
+}
+
+// ADR-04 load evidence (@Tag("load")) is excluded from `test`/`build` and runs only with `./gradlew loadTest`.
+tasks.register<Test>("loadTest") {
+	description = "Runs the @Tag(\"load\") pgvector retrieval load tests (ADR-04). Needs Docker."
+	group = "verification"
+	testClassesDirs = sourceSets["test"].output.classesDirs
+	classpath = sourceSets["test"].runtimeClasspath
+	outputs.upToDateWhen { false }
 }
 
 tasks.withType<Test> {
-	useJUnitPlatform()
+	val loadOnly = name == "loadTest"
+	useJUnitPlatform {
+		if (loadOnly) includeTags("load") else excludeTags("load")
+	}
 	// BlockHound instruments JDK classes by adding methods (JDK 13+).
 	jvmArgs("-XX:+AllowRedefinitionToAddDeleteMethods")
 	// Keep CI's Linux entropy source non-blocking (/dev/urandom); Windows uses its native provider.

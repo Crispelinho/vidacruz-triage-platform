@@ -1,5 +1,6 @@
 package com.vidacruz.clinical.infrastructure.adapters;
 
+import com.vidacruz.clinical.domain.exceptions.UrgencyStateUnavailableException;
 import com.vidacruz.clinical.domain.model.urgency.PatientSnapshot;
 import com.vidacruz.clinical.domain.model.urgency.TriageLevel;
 import com.vidacruz.clinical.domain.model.urgency.UrgencyState;

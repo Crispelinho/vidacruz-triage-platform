@@ -6,7 +6,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 import com.vidacruz.triageservice.domain.model.TriageLevel;
-import com.vidacruz.triageservice.domain.model.TriageMetrics;
+import com.vidacruz.triageservice.domain.port.TriageMetrics;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;

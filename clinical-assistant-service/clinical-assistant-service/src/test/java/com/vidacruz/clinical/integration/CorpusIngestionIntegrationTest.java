@@ -23,11 +23,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.Ordered;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.annotation.Order;
-import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
@@ -80,10 +78,6 @@ class CorpusIngestionIntegrationTest {
 
 	@Autowired
 	private DatabaseClient db;
-
-	// Spring AI's pgvector auto-configuration requires an EmbeddingModel bean; the scaffold configures none.
-	@MockitoBean
-	EmbeddingModel embeddingModel;
 
 	@BeforeEach
 	void cleanChunks() {

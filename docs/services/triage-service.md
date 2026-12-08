@@ -207,7 +207,7 @@ Schema evolution: additive within `schemaVersion`; breaking changes bump the ver
 - **Row content (proposed):** `eventId`, `pacienteId`, `eventType`, `pacienteSequence`, `payload` (JSON), `correlationId`, `occurredAt`, `createdAt`, `publicadoEn` (nullable), `intentos`, `ultimoError`.
 - **Index:** partial index on `(publicadoEn)` `WHERE publicadoEn IS NULL` (D1 §11).
 - **Publisher:** background, reactive, restartable and idempotent. Reads pending rows in bounded batches, publishes with `acks=all` and idempotent producer settings (proposed), marks `publicadoEn` in a separate transaction after broker acknowledgement. No database transaction or row lock is held while waiting for Kafka; ADR-03 specifies the short lease claim. On a crash between send and mark, the row is re-published after lease expiry: consumers tolerate duplicates through `eventId` and `pacienteSequence` (DER-03).
-- **Multiple replicas:** the publisher can run on every replica. Concurrent readers claim rows with `FOR UPDATE SKIP LOCKED` inside a short transaction that stamps `claimadoPor`/`claimExpiraEn`, then release the lock before the send; ordering per patient is protected by `pacienteSequence` at the consumer, not by the publisher (G-T06, closed 2026-11-25).
+- **Multiple replicas:** the publisher can run on every replica. Each row is claimed with a conditional `UPDATE` that stamps `lease_owner`/`lease_until` only if the row is unpublished and its lease is free or expired; two replicas can read the same row, but only one wins the claim; ordering per patient is protected by `pacienteSequence` at the consumer, not by the publisher (G-T06, closed 2026-11-25).
 - **Retention:** published rows deleted after a configurable retention (D0 §7); accepted default 7 days (G-T29, closed 2026-11-25). Unpublished and flagged rows are never deleted; `EventoHistorico` is not affected.
 
 ---
@@ -344,7 +344,7 @@ RN-05 and RF-04 belong to the Assistant and are not mapped here.
 
 ### 7.4 Outbox publisher and evaluator across replicas
 - Evaluator: runs on every replica; correctness comes from §7.2, not from leader election.
-- Publisher: row claiming (`SKIP LOCKED`) to avoid duplicate work. Duplicates are possible after crashes; they are harmless by contract (DER-03).
+- Publisher: row claiming (conditional `UPDATE` on a lease) to avoid duplicate work. Duplicates are possible after crashes; they are harmless by contract (DER-03).
 
 ### 7.5 Consumer idempotency
 - Triage consumes no events for state. If the alert dispatcher consumes EVT-02 (G-T09), it deduplicates on `eventId` and sends `eventId` as the webhook idempotency key (G-T10).

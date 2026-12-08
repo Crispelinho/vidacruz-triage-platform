@@ -19,6 +19,7 @@ import com.vidacruz.clinical.domain.services.CorpusIngestionService;
 import com.vidacruz.clinical.domain.services.RagRetrievalService;
 import com.vidacruz.clinical.domain.services.TextChunker;
 import com.vidacruz.clinical.infrastructure.adapters.JdbcClinicalDocumentAdapter;
+import com.vidacruz.clinical.infrastructure.adapters.EmbeddingProviderModel;
 import com.vidacruz.clinical.infrastructure.adapters.PgvectorVectorStoreAdapter;
 
 import reactor.core.publisher.Mono;
@@ -66,10 +67,11 @@ class CorpusPgvectorTest {
 		Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
 		jdbc = JdbcClient.create(dataSource);
 		scheduler = Schedulers.newBoundedElastic(2, 50, "corpus-pgvector-test");
-		var store = new PgvectorVectorStoreAdapter(new VectorRepository(jdbc, DIMENSIONS), scheduler);
+		var store = PgvectorVectorStoreAdapter.withPlainStore(new VectorRepository(jdbc, DIMENSIONS),
+				new EmbeddingProviderModel(EMBEDDINGS, DIMENSIONS), scheduler);
 		var documents = new JdbcClinicalDocumentAdapter(jdbc, scheduler);
-		ingestion = new CorpusIngestionService(new TextChunker(4, 0.5), EMBEDDINGS, store, documents);
-		retrieval = new RagRetrievalService(EMBEDDINGS, store, documents);
+		ingestion = new CorpusIngestionService(new TextChunker(4, 0.5), store, documents);
+		retrieval = new RagRetrievalService(store, documents);
 	}
 
 	@AfterAll

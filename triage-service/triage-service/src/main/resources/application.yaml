@@ -8,9 +8,11 @@ spring:
     url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/vidacruz_triage}
     username: ${TRIAGE_DB_USER:triage_app}
     password: ${TRIAGE_DB_PASSWORD:}
+    # Sized for the shared PostgreSQL (Standard_B1ms, max_connections 50): 2 pods, plus one extra pod during a rolling
+    # update, must stay under the non-superuser budget (50 minus the superuser reserve), together with clinical-assistant.
     pool:
-      initial-size: 2
-      max-size: 10
+      initial-size: 1
+      max-size: 5
   flyway:
     enabled: true
   kafka:
@@ -60,6 +62,8 @@ app:
     batch-size: ${OUTBOX_BATCH_SIZE:100}
     lease-seconds: ${OUTBOX_LEASE_SECONDS:30}
     publish-interval-ms: ${OUTBOX_PUBLISH_INTERVAL_MS:5000}
+    # How often the backlog gauges re-read the outbox (NFR-07). Scrapes never query the database.
+    metrics-interval-ms: ${OUTBOX_METRICS_INTERVAL_MS:15000}
   idempotency:
     cleanup-enabled: ${IDEMPOTENCY_CLEANUP_ENABLED:false}
     cleanup-interval-ms: ${IDEMPOTENCY_CLEANUP_INTERVAL_MS:3600000}
@@ -72,6 +76,13 @@ triage:
   # Required (ADR-07): no default, so a missing TRIAGE_API_KEY stops startup instead of accepting a public key.
   # Docker Compose and the local K8s overlay supply their own local-only values.
   api-key: ${TRIAGE_API_KEY:}
+  # M-2: the api-key above is the owner key and always keeps every scope. The settings below are optional and add
+  # keys next to it. Scopes: triage:read, triage:write, metrics:read.
+  # Revocable evaluator key with triage:read + triage:write; unset it to revoke.
+  reviewer-api-key: ${TRIAGE_REVIEWER_API_KEY:}
+  # Extra scoped keys, "id|scope,scope|key" entries separated by ";".
+  # Example: TRIAGE_API_KEYS="dashboard|triage:read|<key-1>;prometheus|metrics:read|<key-2>"
+  api-keys: ${TRIAGE_API_KEYS:}
   sla:
     evaluation-enabled: ${TRIAGE_SLA_EVALUATION_ENABLED:false}
     evaluation-interval: ${TRIAGE_SLA_EVALUATION_INTERVAL_MS:60000}

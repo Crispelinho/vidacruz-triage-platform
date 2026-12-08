@@ -1,7 +1,7 @@
 package com.vidacruz.triageservice.domain.service;
 
 import com.vidacruz.triageservice.domain.model.MedicalAlert;
-import com.vidacruz.triageservice.domain.model.MedicalAlertRepository;
+import com.vidacruz.triageservice.domain.port.MedicalAlertRepository;
 
 import reactor.core.publisher.Flux;
 

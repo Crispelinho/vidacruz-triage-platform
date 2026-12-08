@@ -383,6 +383,31 @@ class OperationalReportsIntegrationTest {
 		assertThat(slaRow.path(ESCALATED_PCT_FIELD).asDouble()).isCloseTo(0.0, within(TOLERANCE));
 	}
 
+	// ------------------------------------------------------------------ 4. legacy routes: range rules (B-2)
+
+	@Test
+	@DisplayName("Legacy reports require a range: a request without from/to is rejected with 400 VALIDATION_ERROR")
+	void legacyReportsRequireARange() {
+		authenticated().get().uri(uriBuilder -> uriBuilder.path(OPERATION_BY_HOUR).build())
+				.accept(MediaType.APPLICATION_JSON)
+				.exchange()
+				.expectStatus().isBadRequest()
+				.expectBody().jsonPath("$.code").isEqualTo("VALIDATION_ERROR");
+	}
+
+	@Test
+	@DisplayName("Legacy latency report: a consultation that started before 'from' is not counted (AND/OR precedence, B-2)")
+	void latencyReportKeepsConsultationsInsideTheRange() throws Exception {
+		// Registered at HOUR_10, outside the requested 11:00-12:00 window, but already EN_CONSULTA.
+		UUID early = register(Level.CRITICO);
+		clock.set(HOUR_10.plus(Duration.ofMinutes(5)));
+		transition(early, EN_CONSULTA);
+
+		JsonNode report = getReport(LATENCY_PERCENTILES, "2026-03-10T11:00:00Z", "2026-03-10T12:00:00Z");
+		assertThat(report.isArray()).isTrue();
+		assertThat(report).as("a patient registered before 'from' must not appear in the window").isEmpty();
+	}
+
 	// ------------------------------------------------------------------ report contract helpers
 
 	private JsonNode getReport(String endpoint, String from, String to) throws Exception {

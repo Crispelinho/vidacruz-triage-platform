@@ -1,4 +1,4 @@
-# Two replicas: the outbox claim (SKIP LOCKED) and the escalation (applied once, RN-03) are safe with several.
+# Two replicas: the outbox claim (conditional UPDATE on the lease) and the escalation (applied once, RN-03) are safe.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,8 +9,9 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 1
+      # One node with limited memory: never schedule a third pod before the old one terminates.
+      maxUnavailable: 1
+      maxSurge: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: triage-service

@@ -1,7 +1,7 @@
 package com.vidacruz.triageservice.infrastructure.report;
 
 import com.vidacruz.triageservice.domain.report.OperationReport;
-import com.vidacruz.triageservice.domain.report.OperationReportRepository;
+import com.vidacruz.triageservice.domain.port.OperationReportRepository;
 import com.vidacruz.triageservice.domain.report.ReportPeriod;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;

@@ -1,0 +1,6 @@
+=== AKS rollout state after the authorized clinical-assistant-service restart ===
+NAME                                          READY   RESTARTS   IMAGE                                                                                           PHASE
+clinical-assistant-service-85cb5b86b7-dx86h   true    0          vidacruzl7rsr6.azurecr.io/clinical-assistant-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45   Running
+clinical-assistant-service-85cb5b86b7-tkqk5   true    0          vidacruzl7rsr6.azurecr.io/clinical-assistant-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45   Running
+triage-service-b4b45fb77-8vkt8                true    0          vidacruzl7rsr6.azurecr.io/triage-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45               Running
+triage-service-b4b45fb77-czb7g                true    0          vidacruzl7rsr6.azurecr.io/triage-service:8dd0bab68853aea3680ed90d5be3b248d31bbd45               Running

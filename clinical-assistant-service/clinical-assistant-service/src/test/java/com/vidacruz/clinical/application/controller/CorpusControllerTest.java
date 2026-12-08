@@ -3,10 +3,13 @@ package com.vidacruz.clinical.application.controller;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,8 +19,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.vidacruz.clinical.application.dto.CorpusIngestRequestDTO;
+import com.vidacruz.clinical.domain.exceptions.RetrievalCapacityExceededException;
 import com.vidacruz.clinical.domain.models.IngestedDocument;
 import com.vidacruz.clinical.domain.models.RetrievedChunk;
+import com.vidacruz.clinical.domain.services.CorpusIngestionQuota;
 import com.vidacruz.clinical.domain.services.CorpusIngestionService;
 import com.vidacruz.clinical.domain.services.RagRetrievalService;
 
@@ -36,9 +41,33 @@ class CorpusControllerTest {
 	void setUp() {
 		ingestion = mock(CorpusIngestionService.class);
 		retrieval = mock(RagRetrievalService.class);
-		client = WebTestClient.bindToController(new CorpusController(ingestion, retrieval))
+		// Effectively unlimited here; the quota has its own tests in CorpusIngestionQuotaTest and the 429 test below.
+		client = WebTestClient.bindToController(new CorpusController(ingestion, retrieval,
+				new CorpusIngestionQuota(Integer.MAX_VALUE, Duration.ofHours(1), Clock.systemUTC())))
 				.controllerAdvice(new CorpusExceptionHandler())
 				.build();
+	}
+
+	@Test
+	void ingestIsRejectedWithTooManyRequestsOnceTheKeyQuotaIsSpent() {
+		WebTestClient limited = WebTestClient.bindToController(new CorpusController(ingestion, retrieval,
+				new CorpusIngestionQuota(1, Duration.ofHours(1), Clock.systemUTC())))
+				.controllerAdvice(new CorpusExceptionHandler())
+				.build();
+		when(ingestion.ingestDocument("PROTO-001", "texto"))
+				.thenReturn(Mono.just(new IngestedDocument(UUID.randomUUID(), "PROTO-001", 1)));
+		CorpusIngestRequestDTO body = new CorpusIngestRequestDTO("PROTO-001", "texto");
+
+		limited.post().uri("/clinical/corpus/ingest").contentType(MediaType.APPLICATION_JSON).bodyValue(body)
+				.exchange()
+				.expectStatus().isOk();
+		limited.post().uri("/clinical/corpus/ingest").contentType(MediaType.APPLICATION_JSON).bodyValue(body)
+				.exchange()
+				.expectStatus().isEqualTo(429)
+				.expectBody()
+				.jsonPath("$.code").isEqualTo("INGESTION_QUOTA_EXCEEDED");
+
+		verify(ingestion, times(1)).ingestDocument("PROTO-001", "texto");
 	}
 
 	@Test
@@ -70,6 +99,20 @@ class CorpusControllerTest {
 				.jsonPath("$[0].source").isEqualTo("PROTO-001")
 				.jsonPath("$[0].embedding").doesNotExist();
 		verify(retrieval).retrieve("crisis", 0.75);
+	}
+
+	@Test
+	void saturatedRetrievalIsA503WithTheRetrievalSaturatedCode() {
+		when(retrieval.retrieve(eq("crisis"), anyDouble())).thenReturn(Mono.error(
+				new RetrievalCapacityExceededException("pgvector retrieval scheduler is saturated", null)));
+
+		client.get().uri("/clinical/corpus/retrieve?query=crisis")
+				.header("X-Correlation-Id", "corr-corpus")
+				.exchange()
+				.expectStatus().isEqualTo(503)
+				.expectBody()
+				.jsonPath("$.code").isEqualTo("RETRIEVAL_SATURATED")
+				.jsonPath("$.correlationId").isEqualTo("corr-corpus");
 	}
 
 	@Test

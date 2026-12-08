@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.vidacruz.clinical.domain.exceptions.LLMUnavailableException;
 import com.vidacruz.clinical.domain.models.EvidenceFragment;
+import com.vidacruz.clinical.domain.ports.NamedLLMProvider;
 import com.vidacruz.clinical.infrastructure.config.OpenRouterProperties;
 
 /**
@@ -79,9 +80,28 @@ class OpenRouterHttpLLMAdapterWireTest {
 		assertThat(body.get()).contains("\"model\":\"" + MODEL + "\"")
 				.contains("\"data_collection\":\"deny\"")
 				.contains("\"max_price\":{\"prompt\":0,\"completion\":0}")
-				.contains("Allowed sources and evidence:")
-				.contains("PROTO-001 / Medidas")
+				// M-1: system message first, then the delimited question and evidence as the user message.
+				.contains("{\"role\":\"system\",\"content\":\"You are a clinical protocol assistant")
+				.contains("<pregunta>crisis hipertensiva</pregunta>")
+				.contains("protocolo=\\\"PROTO-001\\\" seccion=\\\"Medidas\\\"")
 				.doesNotContain("\"zdr\"");
+	}
+
+	@Test
+	void productionWrappingRedactsIdentifiersBeforeTheQuestionLeavesTheCluster() {
+		// M-5: OpenRouter is an external provider, so RAGConfiguration wraps it like gemini and opencode.
+		NamedLLMProvider node = new PiiRedactingLLMProvider(adapter("wire-test-key"));
+
+		node.generate("Paciente Juan Pérez CC 79123456, tel 3101234567, crisis hipertensiva", List.of(fragment()))
+				.block();
+
+		assertThat(body.get()).isNotNull()
+				.doesNotContain("Juan")
+				.doesNotContain("79123456")
+				.doesNotContain("3101234567")
+				.contains("Paciente [NOMBRE] CC [DOCUMENTO], tel [TELEFONO], crisis hipertensiva");
+		assertThat(node.key()).isEqualTo("openrouter");
+		assertThat(node.model()).isEqualTo(MODEL);
 	}
 
 	@Test

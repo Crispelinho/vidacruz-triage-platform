@@ -1,0 +1,275 @@
+[
+    {
+        "ruleId":  "generic-api-key",
+        "file":  "triage-service/triage-service/src/test/java/com/vidacruz/triageservice/infrastructure/security/ScopedRouteAuthorizationTest.java",
+        "startLine":  33,
+        "commit":  "6ef625353d04",
+        "entropy":  3.8956387
+    },
+    {
+        "ruleId":  "generic-api-key",
+        "file":  "triage-service/triage-service/src/test/java/com/vidacruz/triageservice/infrastructure/security/ScopedRouteAuthorizationTest.java",
+        "startLine":  33,
+        "commit":  "fd30339e3bdc",
+        "entropy":  3.8956387
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  123,
+        "commit":  "f96507ca65bd",
+        "entropy":  3.5
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  54,
+        "commit":  "fe2915eafad4",
+        "entropy":  3.5
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  62,
+        "commit":  "fe2915eafad4",
+        "entropy":  3.5
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  73,
+        "commit":  "fe2915eafad4",
+        "entropy":  3.5
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  104,
+        "commit":  "fe2915eafad4",
+        "entropy":  3.4316235
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  54,
+        "commit":  "51b8b5ca8c11",
+        "entropy":  3.5
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  62,
+        "commit":  "51b8b5ca8c11",
+        "entropy":  3.5
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  73,
+        "commit":  "51b8b5ca8c11",
+        "entropy":  3.5
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "k8s/local/README.md",
+        "startLine":  104,
+        "commit":  "51b8b5ca8c11",
+        "entropy":  3.4316235
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  133,
+        "commit":  "6175df732a79",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  137,
+        "commit":  "6175df732a79",
+        "entropy":  2.947703
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  133,
+        "commit":  "2da189c54c52",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  137,
+        "commit":  "2da189c54c52",
+        "entropy":  2.947703
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  115,
+        "commit":  "1dc2362e3b77",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  117,
+        "commit":  "1dc2362e3b77",
+        "entropy":  2.947703
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "README.md",
+        "startLine":  30,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  31,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  44,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  45,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  48,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  60,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  61,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  71,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  79,
+        "commit":  "79bc9f5a9460",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  92,
+        "commit":  "79bc9f5a9460",
+        "entropy":  2.947703
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  96,
+        "commit":  "79bc9f5a9460",
+        "entropy":  2.947703
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "README.md",
+        "startLine":  30,
+        "commit":  "b5326d7f90cb",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  31,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  44,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  45,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  48,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  60,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  61,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  71,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  79,
+        "commit":  "e3b08e410be7",
+        "entropy":  3.1395721
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  92,
+        "commit":  "e3b08e410be7",
+        "entropy":  2.947703
+    },
+    {
+        "ruleId":  "curl-auth-header",
+        "file":  "docs/demo/local-verification.md",
+        "startLine":  96,
+        "commit":  "e3b08e410be7",
+        "entropy":  2.947703
+    }
+]

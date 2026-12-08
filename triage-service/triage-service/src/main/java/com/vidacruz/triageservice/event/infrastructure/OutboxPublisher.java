@@ -8,15 +8,20 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import reactor.core.Disposable;
@@ -34,19 +39,32 @@ public class OutboxPublisher {
 
 	private final OutboxEventoRepository repository;
 	private final KafkaTemplate<String, String> kafkaTemplate;
+	/** Failed attempts after which a row that fails because of its own content is no longer retried. */
+	static final int MAX_ATTEMPTS = 10;
 	private final String topic;
 	private final int batchSize;
 	private final long leaseSeconds;
 	private final String owner = UUID.randomUUID().toString();
 	private final long publishIntervalMs;
 	private Disposable timer;
+	private final OutboxPublishTracing tracing;
 
+	/** A publisher whose publications are not traced. */
+	OutboxPublisher(OutboxEventoRepository repository, KafkaTemplate<String, String> kafkaTemplate, String topic,
+			int batchSize, long leaseSeconds, long publishIntervalMs) {
+		this(repository, kafkaTemplate, topic, batchSize, leaseSeconds, publishIntervalMs,
+				new OutboxPublishTracing(Tracer.NOOP, Propagator.NOOP));
+	}
+
+	@Autowired
 	public OutboxPublisher(OutboxEventoRepository repository,
 			KafkaTemplate<String, String> kafkaTemplate,
 			@Value("${app.outbox.topic:${TRIAGE_EVENTS_TOPIC:triaje.eventos}}") String topic,
 			@Value("${app.outbox.batch-size:50}") int batchSize,
 			@Value("${app.outbox.lease-seconds:30}") long leaseSeconds,
-			@Value("${app.outbox.publish-interval-ms:5000}") long publishIntervalMs) {
+			@Value("${app.outbox.publish-interval-ms:5000}") long publishIntervalMs,
+			OutboxPublishTracing tracing) {
+		this.tracing = tracing;
 		this.repository = repository;
 		this.kafkaTemplate = kafkaTemplate;
 		this.topic = topic;
@@ -103,6 +121,19 @@ public class OutboxPublisher {
 		return new ProducerRecord<>(topic, null, event.getPacienteId().toString(), event.getPayload(), headers);
 	}
 
+	/**
+	 * True when the record itself cannot be published. Broker, network and configuration failures are not row errors:
+	 * counting them would quarantine every pending row during an outage (ADR-03: no row is lost).
+	 */
+	private static boolean isRowError(Throwable error) {
+		for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+			if (cause instanceof RecordTooLargeException || cause instanceof SerializationException) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private Mono<Integer> publishOne(OutboxEvento event) {
 		OffsetDateTime leaseUntil = OffsetDateTime.ofInstant(
 				Instant.now().plusSeconds(leaseSeconds), ZoneOffset.UTC);
@@ -115,19 +146,33 @@ public class OutboxPublisher {
 					}
 					// KafkaTemplate.send() blocks on metadata before returning its future; keep it off the reactor
 					// event loop (TST-RXN). The bounded pool is the same non-blocking-boundary pattern as pgvector.
-					return Mono.defer(() -> Mono.fromFuture(
+					var send = Mono.defer(() -> Mono.fromFuture(
 									() -> kafkaTemplate.send(recordOf(event)), false))
 							.subscribeOn(Schedulers.boundedElastic())
-							.timeout(Duration.ofSeconds(leaseSeconds))
+							.timeout(Duration.ofSeconds(leaseSeconds));
+					return tracing.traced(event.getTraceParent(), topic, send)
 							.then(repository.markPublished(event.getEventId(),
 									OffsetDateTime.now(ZoneOffset.UTC)))
 							.thenReturn(1);
 				})
-				.onErrorResume(error -> repository.recordFailure(
-						event.getEventId(),
-						error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage(),
-						false)
-						.doOnSuccess(ignored -> log.error("Failed to publish outbox event {}", event.getEventId(), error))
-						.thenReturn(0));
+				.onErrorResume(error -> {
+					// A bad row is quarantined (requiere_revision): the query skips it and the OutboxEventsNeedReview
+					// alert fires. Without this it is retried forever.
+					int attemptsAfterThis = (event.getIntentos() == null ? 0 : event.getIntentos()) + 1;
+					boolean quarantine = attemptsAfterThis >= MAX_ATTEMPTS && isRowError(error);
+					return repository.recordFailure(
+							event.getEventId(),
+							error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage(),
+							quarantine)
+							.doOnSuccess(ignored -> {
+								if (quarantine) {
+									log.error("Outbox event {} quarantined after {} failed attempts", event.getEventId(),
+											attemptsAfterThis, error);
+								} else {
+									log.error("Failed to publish outbox event {}", event.getEventId(), error);
+								}
+							})
+							.thenReturn(0);
+				});
 	}
 }

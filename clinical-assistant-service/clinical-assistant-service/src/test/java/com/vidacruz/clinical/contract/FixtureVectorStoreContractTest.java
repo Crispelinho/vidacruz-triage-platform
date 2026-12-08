@@ -5,7 +5,7 @@ import com.vidacruz.clinical.infrastructure.adapters.FixtureVectorStoreAdapter;
 
 class FixtureVectorStoreContractTest extends VectorStoreContract {
 
-	private final VectorStore store = new FixtureVectorStoreAdapter();
+	private final VectorStore store = new FixtureVectorStoreAdapter(new AxisTextEmbeddings(DIMENSIONS));
 
 	@Override
 	protected VectorStore store() {

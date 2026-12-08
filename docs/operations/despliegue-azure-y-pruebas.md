@@ -1,16 +1,18 @@
 # Despliegue en Kubernetes y registro de pruebas
 
-Este documento deja constancia de **cómo se subió la plataforma a AKS**, qué se verificó el **26 de noviembre de 2026 (hora local)** y qué queda pendiente. El resultado de esa ejecución fue una URL HTTPS pública con los dos servicios y el Gateway operativos; el entorno fue retirado el 2026-11-27 y no hay URL viva (ver el aviso más abajo). La ejecución inicial necesitó **workarounds manuales**; los manifiestos y la IaC entregados en este repositorio ya incorporan las correcciones y conservan la topología validada.
+Este documento deja constancia de **cómo se subió la plataforma a AKS**, qué se verificó el **26 de noviembre de 2026 (hora local)** y qué queda pendiente. El resultado de esa ejecución fue una URL HTTPS pública con los dos servicios y el Gateway operativos; el entorno fue retirado el 2026-11-27 y **redesplegado el 2026-11-29** con los runs `deploy` #15 y #16 (ver el aviso actualizado más abajo). La ejecución inicial necesitó **workarounds manuales**; los manifiestos y la IaC entregados en este repositorio ya incorporan las correcciones y conservan la topología validada.
 
 > **Alcance:** el despliegue y las pruebas corresponden a la ejecución validada en AKS. Los IDs de run y las referencias a hallazgos registran esa ejecución; los SHA se sustituyen por etiquetas descriptivas porque pertenecen al historial de origen y no están presentes en este repositorio.
 >
-> **Adaptación de esta rama:** los manifiestos y la IaC entregados conservan la topología validada, pero usan el layout de módulos actual (`*/deployment/Dockerfile` apunta a `*/<servicio>/`), las sondas `/actuator/health/...` y las keys `GEMINI_API_KEY` / `OPENCODE_API_KEY`. El registro histórico siguiente describe la ejecución original, que usaba `/health/...` y una key de Anthropic.
+> **Adaptación de esta rama:** los manifiestos y la IaC entregados conservan la topología validada, pero usan el layout de módulos actual (el Dockerfile único de cada servicio está en `*/<servicio>/Dockerfile`), las sondas `/actuator/health/...` y las keys `GEMINI_API_KEY` / `OPENCODE_API_KEY`. El registro histórico siguiente describe la ejecución original, que usaba `/health/...` y una key de Anthropic.
 
-> **Estado actual del entorno (verificado el 2026-11-27):** el entorno de Azure **ya no está activo**. El resource group `vidacruz-rg` no existe en la suscripción (`az group list` solo devuelve `NetworkWatcherRG`) y el host público no resuelve por DNS (`curl: (6) Could not resolve host`). No hay URL viva que probar. Este documento conserva la evidencia de la ejecución validada el 26 de noviembre (secciones 2.2 y 2.3). La sección 1.7 explica cómo reproducir el despliegue con `infra/azure/provision.ps1` y `deploy.yml`; al reprovisionar, Azure asigna un sufijo DNS nuevo, así que la URL cambia.
+> **Estado actual del entorno (actualizado el 2026-11-30):** el clúster AKS se **reconstruyó el 2026-11-30** y el commit desplegado ese día fue **`8dd0bab`** (el estado posterior no se refleja aquí) (deploy run `46428904385`, `workflow_dispatch`, `success`, creado 2026-11-30T13:29:24Z; `docs/audits/20261130/azure-develop-8dd0bab-deploy-run.txt`). Verificado sobre ese despliegue: R-06 13/13 (`docs/audits/20261130/azure-develop-8dd0bab-r6.txt`), security stack (`azure-develop-8dd0bab-security-stack.txt`), conexiones PostgreSQL (`azure-develop-8dd0bab-connections.txt`), soak y pico sin fallos (`azure-develop-8dd0bab-soak-peak-summary.txt`) y chat Gemini 7/7 sondas, 5/5 ejecuciones cada una (`azure-develop-8dd0bab-chat.txt`). **OpenCode no se llamó en esa verificación** por decisión del propietario; la prueba de OpenCode y su facturación siguen en el issue #241. La retirada previa del entorno el 2026-11-27 (resource group ausente, host sin resolución DNS) queda como historia del registro.
+>
+> Histórico anterior (actualizado el 2026-11-29): el entorno se volvió a desplegar el 2026-11-29 desde `develop` al commit `464c2e3`. Los runs `deploy` #15 (`46320925927`, 23:00:54Z–23:05:04Z) y #16 (`46320980622`, 23:01:25Z–23:07:58Z) terminaron `success` con build, push y los tres deployments (`triage-service`, `clinical-assistant-service`, `jaeger`) correctamente aplicados (`docs/audits/20261129/azure-deploy-run-15.md:7-22,30-40`). Ninguno incluyó verificación funcional R-06 ni traza compartida, y no se documenta una URL pública nueva: la URL histórica del 26/11 sigue retirada. Este documento conserva la evidencia de esa ejecución validada (secciones 2.2 y 2.3). La sección 1.7 explica cómo reproducir el despliegue con `infra/azure/provision.ps1` y `deploy.yml`; al reprovisionar, Azure asigna un sufijo DNS nuevo, así que la URL cambia.
 
 | Dato | Valor |
 |---|---|
-| Host público (retirado) | `https://vidacruz-l7rsr6.northcentralus.cloudapp.azure.com`: no resuelve desde el 2026-11-27 |
+| Host público | `https://<public-host>` (valor redactado a propósito, hallazgo B-5 de `docs/audits/20261127/security-review.md`). Retirado el 2026-11-27 y redesplegado el 2026-11-30 sobre `8dd0bab`; el run y las verificaciones están en `docs/audits/20261130/azure-develop-8dd0bab-stage5-verification.md` |
 | Suscripción / región | Azure for Students / `northcentralus` |
 | Resource group | `vidacruz-rg` |
 | Cluster AKS | `vidacruz-aks` (1 nodo `Standard_B4as_v2`) |
@@ -56,9 +58,9 @@ $env:POSTGRES_PASSWORD = '<16+ caracteres>'
 - El script imprimió el host público y las variables/secrets que debía tener GitHub (`infra/azure/provision.ps1:44-51`):
 
 ```text
-AZURE_CLIENT_ID       = 85f77264-20b6-46c0-a08c-e18a5da2df83
-AZURE_TENANT_ID       = fd69ce1b-20c6-42ec-b54e-6d1b3870ac6e
-AZURE_SUBSCRIPTION_ID = 99d92ffc-2661-426a-8229-c3c5f7b58da5
+AZURE_CLIENT_ID       = <client-id>
+AZURE_TENANT_ID       = <tenant-id>
+AZURE_SUBSCRIPTION_ID = <subscription-id>
 AZURE_RESOURCE_GROUP  = vidacruz-rg
 ```
 
@@ -143,7 +145,7 @@ Los artefactos entregados cierran los hallazgos del despliegue:
 | Preparación del cluster | la hacía `deploy.ps1` | la hace `provision.ps1` (cert-manager con SHA-256, Gateway, namespaces, rutas) |
 | Requests de CPU | 1850m totales → nodo al 96 % | 850m totales (Kafka 100m, Redis 50m, triaje 100m ×2, asistente 250m ×2) |
 | Swagger | `/swagger-ui.html` → 404 | regla `Exact` que reescribe a `/swagger-ui.html` con `X-Forwarded-Prefix` |
-| README | “URL en Azure: se completa al desplegar” | URL pública histórica y rutas de Swagger documentadas (retirada el 2026-11-27) |
+| README | “URL en Azure: se completa al desplegar” | URL pública del despliegue `8dd0bab` (2026-11-30) y rutas de Swagger documentadas; la URL anterior no resolvió durante la retirada del 2026-11-27 |
 
 Secuencia recomendada:
 
@@ -151,7 +153,7 @@ Secuencia recomendada:
 git pull --ff-only origin develop
 az aks install-cli          # kubectl + kubelogin
 az login
-az account set --subscription 99d92ffc-2661-426a-8229-c3c5f7b58da5
+az account set --subscription <subscription-id>
 
 $env:POSTGRES_PASSWORD = '<16+ caracteres>'
 ./infra/azure/provision.ps1 -ResourceGroup vidacruz-rg -Location northcentralus `
@@ -173,19 +175,17 @@ Estos ajustes se hacen en la interfaz de GitHub (o con `gh api`) y son la fronte
 
 1. **Environment `azure`** (Settings → Environments → azure):
    - *Deployment branches and tags* → **Selected branches and tags** → `develop` y `main`. Se permiten las dos porque los despliegues salen de `develop` y `main` es la rama por defecto del repositorio.
-   - *Required reviewers*: al menos un mantenedor (y, si se quiere, *Prevent self-review*).
+   - *Required reviewers*: el único mantenedor (`Crispelinho`), con *Prevent self-review* **desactivado**. Hoy solo hay una persona con permiso de escritura y GitHub no permite que el autor apruebe su propio PR; por eso los rulesets tienen `required_approving_review_count=0`. Si aparece un segundo mantenedor con write, sumarlo como reviewer y subir las aprobaciones requeridas.
    - Secrets requeridos: `TRIAGE_API_KEY`, `ASSISTANT_API_KEY`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`. Opcionales: `GEMINI_API_KEY`, `OPENCODE_API_KEY`.
    - Secrets opcionales nuevos: `TRIAGE_REVIEWER_API_KEY` y `ASSISTANT_REVIEWER_API_KEY` (mínimo 16 caracteres, distintos de las claves principales). Es la clave que se entrega a los evaluadores. `deploy.ps1` solo la incluye en `triage-service-secrets` / `clinical-assistant-service-secrets` cuando existe y nunca la imprime. Para revocarla: borrar el secret y volver a desplegar (el pod la toma al reiniciarse; si la imagen no cambia, `kubectl -n vidacruz rollout restart deployment/triage-service deployment/clinical-assistant-service`). La aplicación la acepta cuando incluye la lectura de esas variables (cambio de la rama de *medium-fixes*).
-2. **Environment nuevo `gemini-verification`**: mismas *deployment branches* (`develop`, `main`) y *required reviewers*. Crear ahí el secret `GEMINI_API_KEY` y **borrar el `GEMINI_API_KEY` de nivel repositorio** si existe: un secret de repositorio lo puede leer cualquier rama que edite un workflow, uno de environment solo los jobs que pasan sus reglas.
-3. **Environment nuevo `openrouter-verification`** (para `openrouter-chat-verification.yml`): las mismas reglas que `gemini-verification`. Mover ahí el secret `OPENROUTER_API_KEY` y **borrar el de nivel repositorio**. La variable `OPENROUTER_MODEL` puede quedar en el repositorio o en el environment.
+2. **Un solo environment para todo**: `gemini-embedding-verification.yml` y `openrouter-chat-verification.yml` también usan `azure`, así que heredan sus *deployment branches* y *required reviewers*. Crear dentro de `azure` los secrets `GEMINI_API_KEY` y `OPENROUTER_API_KEY` (este último solo lo usa la verificación de OpenRouter) y **borrar las copias de nivel repositorio después del release `develop` → `main`**: un secret de repositorio lo puede leer cualquier rama que edite un workflow, uno de environment solo los jobs que pasan sus reglas. Las siete copias siguen presentes a la espera de ese release; ver `docs/audits/20261130/requirements-reconciliation.md`. La variable `OPENROUTER_MODEL` puede quedar en el repositorio o en el environment. Los jobs de verificación no piden `id-token: write`, por eso no pueden obtener el token OIDC que Azure acepta para el subject `environment:azure`; ese bloque `permissions` debe mantenerse así.
+3. **Workflows heredados**: `Free models probe` y `OpenCode status probe` ya no existen en `develop` y se deshabilitaron (`gh workflow disable`), para que no lean secrets de repositorio desde ramas antiguas.
 4. Comprobación rápida con la CLI:
 
 ```powershell
 gh api repos/{owner}/{repo}/environments --jq '.environments[] | {name, protection_rules: [.protection_rules[].type], deployment_branch_policy}'
 gh secret list
 gh secret list --env azure
-gh secret list --env gemini-verification
-gh secret list --env openrouter-verification
 ```
 
 `gh secret list` (nivel repositorio) no debería mostrar `GEMINI_API_KEY` ni `OPENROUTER_API_KEY`.
@@ -206,7 +206,7 @@ La ruta `vidacruz-ops` (`infra/k8s/routes/routes.yaml`) publica solo estos endpo
 Ejemplos que un evaluador puede correr desde cualquier máquina (`HOST` es el host público que imprime `deploy.ps1`; la clave es la de revisor recibida por un canal seguro):
 
 ```bash
-HOST=vidacruz-xxxxxx.northcentralus.cloudapp.azure.com
+HOST=<public-host>
 curl -s https://$HOST/ops/triage/health
 curl -s https://$HOST/ops/triage/health/readiness
 curl -s https://$HOST/ops/asistente/health/liveness
@@ -265,9 +265,13 @@ No requiere API key: `/actuator/health/**` y `/health/**` están en las rutas p�
 
 ### 2.4 Observabilidad y costos
 
-- Se verificó que **no hay Grafana ni Jaeger en Azure**: la stack local está en `docker-compose.yml` y se documenta en `README.md`. En AKS no hay manifiestos de esa stack; las trazas no se exportan (`triage-service/deployment/k8s/configmap.yaml`) y el ADR lo deja como evolución (`docs/adr/ADR-12-aks-deployment.md`).
+- **Estado actualizado (2026-11-29):** no hay Grafana en Azure, pero **Jaeger sí está desplegado en AKS** desde el run #15 (`infra/k8s/jaeger.yaml`; `deployment.apps/jaeger successfully rolled out`, `docs/audits/20261129/azure-deploy-run-15.md:7-22`). Ambos servicios exportan OTLP/HTTP a `http://jaeger:4318/v1/traces` (`triage-service/deployment/k8s/configmap.yaml:10`, `clinical-assistant-service/deployment/k8s/configmap.yaml:10`). La UI se alcanza por `kubectl port-forward`; **la traza compartida R-06 en Azure quedó verificada después**: PR #271 registró 1 traza / 7 spans / 2 servicios en `52b9a6f` y el acta de `8dd0bab` registró 42 spans (`docs/audits/20261130/azure-develop-52b9a6f-verification.md:30-32`, `docs/audits/20261130/azure-develop-8dd0bab-stage5-verification.md:17`). La afirmación anterior («no hay Grafana ni Jaeger en Azure») correspondía al entorno retirado el 2026-11-27.
 - Métricas crudas disponibles dentro del cluster en `/prometheus` de cada servicio (`application.yaml:104`).
 - Revisión de costos: portal **Cost Management + Billing → Cost analysis**, filtro `Resource group = vidacruz-rg`; estimación del ADR: 140–150 USD/mes, con AKS y PostgreSQL detenibles cuando no se usan (`docs/adr/ADR-12-aks-deployment.md:62`).
+- Coste real medido (2026-11-29, Cost Management, suscripción Azure for Students, noviembre): **4,0013 USD** en total (4,00 USD redondeados a centavos). Desglose por servicio: Virtual Machines 3,4976; Virtual Network 0,2508; Container Registry 0,1638; Storage 0,0892; Bandwidth, Azure Database for PostgreSQL y Load Balancer 0,0000. Por tipo de recurso: `microsoft.compute/virtualmachinescalesets` 3,4976, `microsoft.network/publicipaddresses` 0,2508, `microsoft.containerregistry/registries` 0,1638 y `microsoft.compute/disks` 0,0892. El nodo AKS `Standard_B4as_v2` y el ACR `Basic` que originan esos cargos están en `infra/azure/main.bicep:15,20,148,54-59`. Hay cargos hasta el 28/11, última fecha con datos en la consulta diaria (3,3649 USD ese día); los resource groups `vidacruz-rg` y `mc_vidacruz-rg_vidacruz-aks_northcentralus` no existían en ese momento (`vidacruz-rg` se recreó en el redespliegue del 29/11, ver aviso arriba). El consumo real queda muy por debajo de la estimación del ADR (140–150 USD/mes) porque el entorno estuvo activo pocos días. Detalle diario en `docs/operations/azure-cost-2026-11-daily.csv` (27/11: 0,6364 USD; 28/11: 3,3649 USD). Línea base de octubre 2026 (Cost Management, misma suscripción): 0 USD, sin filas de coste; el aumento de noviembre procede del entorno AKS activado en noviembre. Estado de facturación (portal, cuenta de facturación de la suscripción, consultado el 2026-11-29): importe pendiente 0 USD; sin facturas en los últimos 6 meses; factura de noviembre (periodo 1/11–30/11) prevista para el 9/12/2026, con 4,00 USD hasta la fecha; sin alertas de facturación. **Pendiente:** el CSV diario `docs/operations/azure-cost-2026-11-daily.csv` solo llega hasta el 28/11; los costes del 29/11 en adelante, incluido el periodo del redespliegue `8dd0bab`, no están en el repositorio y no se han estimado.
+- Alcance de esta evidencia: la consulta es de solo lectura y cubre coste histórico; no cierra ADR-05/ADR-11 ni cubre la traza compartida R-06 (ya verificada en Azure por PR #271 y en el acta de `8dd0bab`), enforcement de NetworkPolicy, rotación de secretos, alerta del 80 % ni presupuesto de USD 100/año. La línea magenta y la cifra «…10,00» de la captura del portal no se interpretan por estar sin etiquetar. Mantener la contención de coste: no restaurar Azure por estos cargos.
+
+![Coste de noviembre por día y por servicio](azure-cost-2026-11.svg)
 
 ---
 
@@ -306,3 +310,51 @@ No requiere API key: `/actuator/health/**` y `/health/**` están en las rutas p�
 ## Next step
 
 El siguiente paso concreto es la rotación de secrets y el re-despliegue con los artefactos entregados. Después de eso, la única prueba funcional que aún falta de verdad es **RF-06 por SSE**; es la que cierra el entregable y permite dar por terminado el hallazgo de despliegue.
+
+## 4. Solución de problemas
+
+Errores reales encontrados al recrear el entorno. Los IDs se muestran como `<tenant-id>`, `<client-id>` y `<subscription-id>`; no escribas valores reales en este documento (ver B-5).
+
+### 4.1 `az login` o `provision.ps1` falla con `AADSTS50076` (MFA requerido)
+
+- **Síntoma:** `provision.ps1` aborta en el primer `az group create` con `invalid_grant AADSTS50076: ... you must use multi-factor authentication`.
+- **Causa:** la sesión de `az` no tiene la verificación en dos pasos para el ámbito de gestión. Un login normal no basta cuando la organización lo exige.
+- **Solución:** repetir el login con el reto que indica el propio script:
+
+```powershell
+az logout
+az login --tenant <tenant-id> --scope "https://management.core.windows.net//.default" --claims-challenge "<reto-del-log>"
+```
+
+Completa la verificación en el navegador. Comprueba que la sesión sirve con `az group list`; si responde sin error, relanza `provision.ps1`.
+
+### 4.2 `provision.ps1` pide `kubelogin` y no lo encuentra
+
+- **Síntoma:** el script falla antes de tocar Azure porque no encuentra `kubelogin` (ni `kubectl`).
+- **Solución:** instalarlos con la CLI y abrir una terminal nueva para que se actualice el `PATH`:
+
+```powershell
+az aks install-cli
+```
+
+Si la terminal no ve los binarios, añade la carpeta de instalación al `PATH` de la sesión (en Windows, `%USERPROFILE%\.azure-kubelogin`).
+
+### 4.3 `azure/login` del workflow falla con `AADSTS700016` (aplicación no encontrada)
+
+- **Síntoma:** `deploy.yml` falla en el paso `azure/login` con `Application with identifier '***' was not found in the directory '<tenant-id>'`.
+- **Causa:** la variable de repositorio `AZURE_CLIENT_ID` apunta a una identidad que ya no existe en ese tenant. Ocurre cuando se borra el entorno de Azure y se recrea.
+- **Solución:** comprobar que la identidad existe con `az ad sp show --id <client-id>`. Si no existe, recrear el entorno con `provision.ps1`, que vuelve a crear la identidad y su credencial federada, y después actualizar `AZURE_CLIENT_ID` con el valor que imprime el script.
+
+### 4.4 Un despliegue exitoso no aplica las claves nuevas
+
+- **Síntoma:** se crean `TRIAGE_REVIEWER_API_KEY` o `ASSISTANT_REVIEWER_API_KEY` en `azure` y la API sigue sin aceptarlas.
+- **Causa:** `deploy.yml` lee los secretos al ejecutarse. Un despliegue anterior a su creación no los incluye.
+- **Solución:** relanzar `deploy.yml` desde `develop` o `main` después de crear los secretos.
+
+### 4.5 Comprobar el estado sin escribir nada
+
+```powershell
+az group show --name vidacruz-rg --query properties.provisioningState -o tsv
+az aks list --resource-group vidacruz-rg -o table
+gh run list --workflow deploy.yml --limit 3
+```

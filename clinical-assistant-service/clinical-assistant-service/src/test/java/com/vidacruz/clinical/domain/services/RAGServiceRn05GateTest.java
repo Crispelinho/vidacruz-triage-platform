@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import com.vidacruz.clinical.domain.models.EvidenceFragment;
 import com.vidacruz.clinical.domain.models.PromptRequest;
 import com.vidacruz.clinical.domain.models.ScoredEvidenceFragment;
-import com.vidacruz.clinical.domain.ports.EmbeddingProvider;
 import com.vidacruz.clinical.domain.ports.LLMRouter;
 import com.vidacruz.clinical.domain.ports.VectorStore;
 import com.vidacruz.clinical.infrastructure.adapters.JacksonGroundedAnswerDecoder;
@@ -24,16 +23,14 @@ class RAGServiceRn05GateTest {
 
 	@Test
 	void scenarioB_belowThresholdDoesNotCallLlm() {
-		EmbeddingProvider embedding = mock(EmbeddingProvider.class);
 		VectorStore store = mock(VectorStore.class);
 		LLMRouter llm = mock(LLMRouter.class);
 		EvidenceFragment fragment = EvidenceFragment.create(UUID.randomUUID(), 0, "PROTO-001", "s", "content",
 				new float[] { 1f });
-		when(embedding.embed("q")).thenReturn(Mono.just(new float[] { 1f }));
-		when(store.similaritySearchWithScores(new float[] { 1f }, 4))
+		when(store.similaritySearchWithScores("q", 4))
 				.thenReturn(Mono.just(List.of(new ScoredEvidenceFragment(fragment, 0.2d))));
 
-		RAGService service = new RAGService(embedding, store, llm, new JacksonGroundedAnswerDecoder(), 0.75d);
+		RAGService service = new RAGService(store, llm, new JacksonGroundedAnswerDecoder(), 0.75d);
 
 		StepVerifier.create(service.answer(PromptRequest.of("q")))
 				.assertNext(response -> {

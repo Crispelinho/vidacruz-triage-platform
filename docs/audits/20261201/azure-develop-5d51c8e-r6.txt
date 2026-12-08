@@ -1,0 +1,19 @@
+﻿=== Azure R-06 verification 2026-12-01T05:20:26.0310383-05:00 ===
+Target: https://<public-host>
+TOTAL=13 PASS=13 FAIL=0
+
+PASS Health triage via /ops :: status=200
+PASS Health assistant via /ops :: status=200
+PASS Critical registration with traceparent :: status=201 level=CRITICO id=<synthetic-id> trace=7c2e9b41d8a64f30b5e7c1a9f2d6b845
+PASS RF-03 SLA escalation on Azure :: status=PENDIENTE level=CRITICO sla=5 id=<synthetic-id>
+PASS RF-06 invalid acknowledgement :: status=400 code=TRG-004
+PASS RF-06 acknowledgement :: status=200 state=RECONOCIDA
+PASS RF-06 duplicate acknowledgement :: status=409 code=TRG-009
+PASS RF-06 SSE snapshot + heartbeat :: snapshot=True heartbeat=True bytes=10082
+PASS RF-06 SSE live alert + resolved :: alertId=<synthetic-id> live=True resolved=True
+PASS RF-06 patient transition to EN_CONSULTA :: status=200 state=EN_CONSULTA
+PASS RAG chat 5/5 real-provider smoke (PROTO-001) :: pass=5/5 runs=1:200/True 2:200/True 3:200/True 4:200/True 5:200/True
+PASS Kafka consumer carries traceparent :: trace=7c2e9b41d8a64f30b5e7c1a9f2d6b845 present=True
+PASS Jaeger in Azure holds the shared trace :: trace=7c2e9b41d8a64f30b5e7c1a9f2d6b845 spans=7 services=clinical-assistant-service,triage-service
+
+Raw SSE and Kafka output is omitted from this copy.

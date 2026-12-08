@@ -14,7 +14,7 @@ class MicrometerConsultationMetricsTest {
 
 	@Test
 	void registersEveryOutcomeAtZero() {
-		assertThat(registry.get(MicrometerConsultationMetrics.ANSWERS).meters()).hasSize(4);
+		assertThat(registry.get(MicrometerConsultationMetrics.ANSWERS).meters()).hasSize(5);
 		assertThat(registry.get(MicrometerConsultationMetrics.ANSWERS).meters())
 				.allMatch(meter -> ((io.micrometer.core.instrument.Counter) meter).count() == 0.0d);
 	}
@@ -25,7 +25,9 @@ class MicrometerConsultationMetricsTest {
 		metrics.noEvidence();
 		metrics.invalidCitation();
 		metrics.unavailable();
+		metrics.retrievalSaturated();
 
+		assertThat(answers(MicrometerConsultationMetrics.RETRIEVAL_SATURATED)).isEqualTo(1.0d);
 		assertThat(answers(MicrometerConsultationMetrics.ANSWERED)).isEqualTo(1.0d);
 		assertThat(answers(MicrometerConsultationMetrics.NO_EVIDENCE)).isEqualTo(1.0d);
 		assertThat(answers(MicrometerConsultationMetrics.INVALID_CITATION)).isEqualTo(1.0d);
