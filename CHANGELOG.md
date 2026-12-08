@@ -4,7 +4,7 @@ All notable changes to the Vida Cruz triage platform are documented in this file
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-01
+## [1.1.0] - 2026-12-07
 
 ### Added
 
@@ -16,6 +16,13 @@ All notable changes to the Vida Cruz triage platform are documented in this file
 - pgvector scheduler metrics (`pgvector.jdbc.scheduler.{queued,threads,rejected}`), a Grafana panel pair and two Prometheus alerts for retrieval saturation (#263, #264).
 - Per-API-key corpus ingestion quota, 60 documents per hour by default, answering 429 `INGESTION_QUOTA_EXCEEDED` (B-4, #287).
 - `observability` CI workflow that runs the dashboard, Prometheus alert rule and pinned Jaeger tests on Linux when the observability stack changes.
+- Outbox rows that fail 10 times because of their own content (`RecordTooLargeException`, `SerializationException`) are flagged for review and no longer retried. Broker and network failures never flag a row (#302).
+- `/actuator/health` of the clinical service reports DOWN when the urgency consumer subscription has ended (#302).
+- `LayerBoundaryTest` enforces the layer boundaries in both services (#303).
+
+### Changed
+
+- Three triage ports moved to `domain.port` and `UrgencyStateUnavailableException` to the clinical domain exceptions (#303).
 
 ### Fixed
 
@@ -33,6 +40,10 @@ All notable changes to the Vida Cruz triage platform are documented in this file
 - Connection pools are capped to fit the shared PostgreSQL, and rollouts no longer schedule an extra pod.
 - Malformed request input returns the error body and names the field (#259). The clinical error body uses the same keys as triage (`code`, `message`, `correlationId`, `errors`, `field`) (#287).
 - Dependency CVEs remediated in both services. The outbox backlog read is bounded, and cancelled publications are marked as failed.
+- A status transition whose update returns no result is treated as a lost race, and consultation and discharge events carry `nivel`, so one that arrives before its registration is still applied (#302).
+- The LLM circuit breaker counts a call as slow after 10 s instead of 20 s, which was above the 15 s node timeout (#302).
+- `k8s/local` renders again after removing the duplicate Jaeger definitions (#301).
+- Outbox, RAG and alert documentation matches the implemented behavior (#299, #301).
 
 ### Security
 
@@ -40,10 +51,11 @@ All notable changes to the Vida Cruz triage platform are documented in this file
 - `X-Correlation-Id` is validated before it is echoed or logged (B-3). The report range policy also applies to legacy reports (B-2). Redis requires AUTH in Compose, AKS and `k8s/local`, and Compose ports bind to `127.0.0.1` (B-1, #287).
 - Azure identifiers and personal data in the docs are replaced with placeholders (B-5). Secret scans with gitleaks and trivy found no active secret; the 46 history findings are classified (#289).
 - The Azure verification scripts require `-PublicHost` and `-Kubeconfig` instead of defaults (#278, #287).
+- The triage runtime image applies the Alpine security updates (#300).
 
 ### Notes
 
-- Azure verification on `develop` `5d51c8e`: security stack 26/26, R-06 13/13 with the shared trace in Jaeger, chat five-run gate 7/7 on Gemini, Newman 31 requests / 70 assertions with 0 failed (#293, #295). #296 is not yet deployed to Azure, and the environment was stopped after the verification.
+- Azure verification on `develop` `5d51c8e`: security stack 26/26, R-06 13/13 with the shared trace in Jaeger, chat five-run gate 7/7 on Gemini, Newman 31 requests / 70 assertions with 0 failed (#293, #295). #296 and #299 to #303 were not deployed to Azure, and the environment was deleted after the verification.
 - Known limitations: OpenCode has not answered in Azure and LLM billing is not verified (#241); retrieval throughput with Gemini embeddings is not measured (ADR-04); the local Ollama five-run gate misses the 15 s budget (#292); lexical retrieval recalls 2 of 15 paraphrases (ADR-16, #262). ADRs remain `Proposed`.
 
 ## [1.0.6] - 2026-11-28
